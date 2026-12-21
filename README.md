@@ -30,7 +30,7 @@ Tell `build_dataset` how to read one row. It shuffles, splits, scales the number
 
 ```python
 import random
-from puregrad import DeepTabularNet, build_dataset, evaluate, train
+from puregrad import DeepTabularNet, TrainingConfig, build_dataset, evaluate, train
 
 rng = random.Random(0)
 rows = [(rng.gauss(0, 1), rng.choice(["red", "blue"])) for _ in range(2000)]
@@ -44,11 +44,11 @@ data = build_dataset(
 )
 net = DeepTabularNet(n_numeric=1, cat_cardinalities=data.cardinalities, n_classes=2,
                      width=16, depth=2)
-train(net, data.train, data.val, epochs=5)
+train(net, data.train, data.val, TrainingConfig(epochs=5))
 print(evaluate(net, data.test)["accuracy"])
 ```
 
-On Windows and macOS, put training code under `if __name__ == "__main__":` when you use `workers=2` or more.
+On Windows, put training code under `if __name__ == "__main__":` when you use `TrainingConfig(workers=2)` or more.
 
 ## What's inside
 

@@ -5,7 +5,7 @@ import unittest
 from itertools import product
 from pathlib import Path
 
-from puregrad import DeepTabularNet, Split, gradient_check, train
+from puregrad import DeepTabularNet, Split, TrainingConfig, gradient_check, train
 from puregrad.ops import softmax_cross_entropy
 from tests.test_engine import max_difference
 
@@ -80,8 +80,9 @@ class ParallelTrainingTest(unittest.TestCase):
         weights = []
         for workers in (1, 2, 3):
             net = small_net()
-            train(net, data, data.head(20), epochs=2, batch_size=16, workers=workers,
-                  class_weights=[1.0, 2.5, 0.5], verbose=False)
+            config = TrainingConfig(epochs=2, batch_size=16, workers=workers,
+                                    class_weights=[1.0, 2.5, 0.5])
+            train(net, data, data.head(20), config, verbose=False)
             weights.append([param.tensor.data for param in net.params])
         self.assertLess(max_difference(weights[0], weights[1]), 1e-9)
         self.assertLess(max_difference(weights[0], weights[2]), 1e-9)
