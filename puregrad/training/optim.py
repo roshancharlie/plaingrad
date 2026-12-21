@@ -7,7 +7,7 @@ from ..autograd.matrix import l2_norm, zeros
 class Adam:
     """AdamW, or Adam with L2 if decoupled=False. Only "weight" params decay."""
 
-    def __init__(self, params, weight_decay=0.0, decoupled=True, betas=(0.9, 0.999), eps=1e-8):
+    def __init__(self, params, weight_decay=0.0, decoupled=True, betas=(0.9, 0.95), eps=1e-8):
         self.params = params
         self.weight_decay = weight_decay
         self.decoupled = decoupled

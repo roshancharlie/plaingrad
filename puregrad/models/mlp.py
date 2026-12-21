@@ -39,7 +39,7 @@ class TensorMLP:
         self.sparse_inputs = sparse_inputs
         self.layers = self._init_layers(random.Random(seed))
         self.params = [param for layer in self.layers for param in layer]
-        self.optimizer = Adam(self.params, decoupled=False)
+        self.optimizer = Adam(self.params, decoupled=False, betas=(0.9, 0.999))
 
     def _init_layers(self, rng):
         layers = []
