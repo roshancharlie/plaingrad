@@ -2,8 +2,8 @@
 from .autograd.gradcheck import gradient_check
 from .autograd.tensor import Tensor
 from .data import Dataset, Split, build_dataset
-from .deep import DeepTabularNet
-from .mlp import TensorMLP
+from .models.deep import DeepTabularNet
+from .models.mlp import TensorMLP
 from .monitor import WeightMonitor
 from .training import TrainingConfig, evaluate, train
 
