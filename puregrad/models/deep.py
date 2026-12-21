@@ -4,6 +4,7 @@ import math
 import random
 from typing import NamedTuple
 
+from ..autograd.matrix import argmax
 from ..autograd.ops import (
     activate,
     add,
@@ -12,6 +13,7 @@ from ..autograd.ops import (
     embedding,
     layer_norm,
     linear,
+    mean_squared_error,
     softmax,
     softmax_cross_entropy,
 )
@@ -26,10 +28,14 @@ class ResidualBlock(NamedTuple):
 
 
 class DeepTabularNet:
-    """Multiclass classifier with residual blocks (arch="resnet") or plain layers ("mlp")."""
+    """Predicts classes, or one number if n_classes is None.
+
+    arch is "resnet" (residual blocks) or "mlp" (plain layers).
+    """
 
     def __init__(self, n_numeric, cat_cardinalities, n_classes, width=64, depth=3, emb_dim=8,
-                 activation="relu", dropout=0.1, arch="resnet", block_expansion=2, seed=42):
+                 activation="relu", dropout=0.1, arch="resnet", block_expansion=2, seed=42,
+                 target_scale=(0.0, 1.0)):
         if arch not in ("resnet", "mlp"):
             raise ValueError("arch must be resnet or mlp")
         if activation not in ("relu", "tanh", "gelu"):
@@ -38,11 +44,13 @@ class DeepTabularNet:
             "n_numeric": n_numeric, "cat_cardinalities": list(cat_cardinalities),
             "n_classes": n_classes, "width": width, "depth": depth, "emb_dim": emb_dim,
             "activation": activation, "dropout": dropout, "arch": arch,
-            "block_expansion": block_expansion, "seed": seed,
+            "block_expansion": block_expansion, "seed": seed, "target_scale": target_scale,
         }
         self.activation = activation
         self.dropout = dropout
         self.arch = arch
+        self.is_regression = n_classes is None
+        self.target_scale = target_scale
         self.init_rng = random.Random(seed)
         self.dropout_rng = random.Random(seed + 1)
         self.params = []
@@ -56,7 +64,7 @@ class DeepTabularNet:
             self.head_norm = self._layer_norm("head.ln", width)
         else:
             self.blocks = [self._linear(f"layer{i}", width, width) for i in range(depth)]
-        self.head = self._linear("head", width, n_classes, scale=0.5)
+        self.head = self._linear("head", width, n_classes or 1, scale=0.5)
 
     def _param(self, name, kind, data):
         tensor = Tensor(data)
@@ -89,7 +97,10 @@ class DeepTabularNet:
         return sum(param.size for param in self.params)
 
     def forward(self, numeric, categorical, train=False, record=None):
-        """Return logits for numeric rows and categorical columns; `record` collects activations."""
+        """Return raw outputs for numeric rows and categorical columns.
+
+        `record` collects activations.
+        """
         record = {} if record is None else record
         p = self.dropout if train else 0.0
         x = linear(self._input_features(numeric, categorical), *self.stem)
@@ -118,17 +129,33 @@ class DeepTabularNet:
 
     def loss(self, data, class_weights=None, train=False):
         numeric, categorical, targets = data
-        logits = self.forward(numeric, categorical, train)
-        return softmax_cross_entropy(logits, targets, class_weights)
+        outputs = self.forward(numeric, categorical, train)
+        if not self.is_regression:
+            return softmax_cross_entropy(outputs, targets, class_weights)
+        if class_weights:
+            raise ValueError("class_weights only apply to classification")
+        mean, std = self.target_scale
+        return mean_squared_error(outputs, [(t - mean) / std for t in targets])
 
-    def predict_proba(self, numeric, categorical, chunk=2048):
+    def predict(self, numeric, categorical):
+        """One class id per row, or one number in the target's own units."""
+        outputs = self._predict_outputs(numeric, categorical)
+        if self.is_regression:
+            mean, std = self.target_scale
+            return [mean + std * value for (value,) in outputs]
+        return list(map(argmax, outputs))
+
+    def predict_proba(self, numeric, categorical):
         """One list of class probabilities per row."""
-        probs = []
+        if self.is_regression:
+            raise ValueError("a regression model has no class probabilities; use predict()")
+        return [softmax(row)[0] for row in self._predict_outputs(numeric, categorical)]
+
+    def _predict_outputs(self, numeric, categorical, chunk=2048):
         for start in range(0, len(numeric or categorical[0]), chunk):
             rows = slice(start, start + chunk)
-            logits = self.forward(numeric and numeric[rows], [col[rows] for col in categorical])
-            probs.extend(softmax(row)[0] for row in logits.data)
-        return probs
+            yield from self.forward(numeric and numeric[rows],
+                                    [column[rows] for column in categorical]).data
 
     def state_dict(self):
         return {"config": self.config, "params": {p.name: p.tensor.data for p in self.params}}

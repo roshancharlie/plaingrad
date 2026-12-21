@@ -28,6 +28,10 @@ def column_sums(rows):
     return [math.fsum(column) for column in zip(*rows)]
 
 
+def argmax(values):
+    return max(range(len(values)), key=values.__getitem__)
+
+
 def flatten(rows):
     return list(chain.from_iterable(rows))
 

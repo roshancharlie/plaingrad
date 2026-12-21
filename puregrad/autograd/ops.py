@@ -187,6 +187,19 @@ def binary_cross_entropy(logits, targets):
     return Tensor.from_op([[loss]], (logits,), (logits_grad,))
 
 
+def mean_squared_error(predictions, targets):
+    """Mean loss for one predicted number per row."""
+    if predictions.shape != (len(targets), 1):
+        raise ValueError("expected one prediction per target")
+    n = len(targets)
+    errors = [value - t for (value,), t in zip(predictions.data, targets)]
+
+    def predictions_grad(u):
+        return [[2.0 * error * u[0][0] / n] for error in errors]
+
+    return Tensor.from_op([[dot(errors, errors) / n]], (predictions,), (predictions_grad,))
+
+
 def softmax_cross_entropy(logits, targets, class_weights=None):
     """Mean loss over class ids, optionally weighted per class."""
     weights = [class_weights[t] if class_weights else 1.0 for t in targets]

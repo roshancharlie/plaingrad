@@ -37,7 +37,7 @@ def score(model, X, y):
 
 
 def print_score(label, metrics):
-    print(f"{label}: loss={metrics['logloss']:.4f} accuracy={metrics['accuracy']:.2%} "
+    print(f"{label}: loss={metrics['loss']:.4f} accuracy={metrics['accuracy']:.2%} "
           f"precision={metrics['per_class_precision'][1]:.2%} "
           f"recall={metrics['per_class_recall'][1]:.2%} F1={metrics['per_class_f1'][1]:.2%}")
 
@@ -80,7 +80,7 @@ def main():
 
     if check["max_abs_error"] > 1e-5:
         sys.exit("FAILED: gradients do not match finite differences")
-    if after["logloss"] >= before["logloss"]:
+    if after["loss"] >= before["loss"]:
         sys.exit("FAILED: test loss did not improve")
 
 
