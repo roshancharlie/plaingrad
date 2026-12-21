@@ -1,6 +1,6 @@
 import sys,time,itertools; sys.path.insert(0,'.')
-from optimized_autodiff_benchmark import adult_data
-from pure_python_tensor_autodiff_nn import TensorMLP
+from benchmarks.benchmark_mlp import adult_data
+from puregrad.tensor import TensorMLP
 Xtr,ytr,Xte,yte,_=adult_data(data_path='data/adult.data',seed=42)
 v=len(Xtr)//10; Xf,yf,Xv,yv=Xtr[:-v],ytr[:-v],Xtr[-v:],ytr[-v:]
 res=[]

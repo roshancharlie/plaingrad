@@ -3,8 +3,8 @@
 Run: python test_autodiff.py
 """
 import random
-import pure_python_tensor_autodiff_nn as new
-import pure_python_tensor_autodiff_nn_v1 as old
+from puregrad import tensor as new
+import reference_v1 as old
 
 
 def maxdiff(ps, qs, attr):

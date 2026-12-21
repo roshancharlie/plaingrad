@@ -1,5 +1,5 @@
 import random, sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-import pure_python_deep_nn as d
+from puregrad import deep as d
 rng=random.Random(0)
 m_rows=24; num=[[rng.gauss(0,1) for _ in range(5)] for _ in range(m_rows)]
 cats=[[rng.randrange(4) for _ in range(m_rows)],[rng.randrange(7) for _ in range(m_rows)]]
@@ -32,7 +32,7 @@ net=d.DeepTabularNet(0,[4,7],3,width=8,depth=1,emb_dim=3,seed=3)
 p1=net.predict_proba(None,cats); net.save(os.path.join(here,'_tmp_model.json')); n2=d.DeepTabularNet.load(os.path.join(here,'_tmp_model.json')); p2=n2.predict_proba(None,cats)
 print("save/load diff", max(abs(a-b) for ra,rb in zip(p1,p2) for a,b in zip(ra,rb)))
 # multi-core training gives the same weights as single-core (dropout off)
-import tabular_data as td, os
+from puregrad import data as td
 here = os.path.dirname(os.path.abspath(__file__))
 tr, va, te, cards, C, _ = td.load_adult(os.path.join(here, 'data', 'adult.data'))
 sub = (tr[0][:1500], [c[:1500] for c in tr[1]], tr[2][:1500]); vs = (va[0][:300], [c[:300] for c in va[1]], va[2][:300])
