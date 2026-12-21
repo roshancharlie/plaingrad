@@ -10,7 +10,7 @@ from .ops import softmax_cross_entropy
 
 
 def _slice_gradients(model, data, ids, class_weights):
-    """Fill the model's gradients for these rows; return (mean loss, total weight)."""
+    """Fill the model's gradients; return (mean loss, total weight)."""
     batch = data.take(ids)
     logits = model.forward(batch.numeric, batch.categorical, train=True)
     loss = softmax_cross_entropy(logits, batch.targets, class_weights)
@@ -30,11 +30,7 @@ def _worker(connection, model, data, class_weights, seed):
 
 
 class BatchGradients:
-    """Context manager that computes batch gradients with `workers` processes.
-
-    This process takes the first slice of each batch and combines all slices
-    exactly as if the batch had been computed in one go.
-    """
+    """Computes batch gradients across processes, with the same result as one process."""
 
     def __init__(self, model, data, class_weights=None, workers=1, seed=0):
         self.model = model
@@ -46,7 +42,7 @@ class BatchGradients:
 
     def __enter__(self):
         methods = multiprocessing.get_all_start_methods()
-        # Windows only has spawn; fork avoids copying the dataset to each worker.
+        # fork shares the dataset; Windows only has spawn.
         context = multiprocessing.get_context("fork" if "fork" in methods else "spawn")
         for i in range(1, self.workers):
             connection, child = context.Pipe()
@@ -61,15 +57,15 @@ class BatchGradients:
 
     def __exit__(self, *_):
         for connection in self.connections:
-            with suppress(OSError):  # the worker may already have died
+            with suppress(OSError):  # worker may have died
                 connection.send(None)
             connection.close()
         for process in self.processes:
             process.join(timeout=5)
 
     def compute(self, ids):
-        """Fill the model's gradients for one batch and return its mean loss."""
-        # batched() never yields an empty slice, so a short last batch uses fewer workers.
+        """Fill the model's gradients; return the batch's mean loss."""
+        # A short last batch uses fewer workers.
         own_ids, *worker_ids = batched(ids, math.ceil(len(ids) / self.workers))
         busy = self.connections[:len(worker_ids)]
         weights = [param.tensor.data for param in self.model.params]

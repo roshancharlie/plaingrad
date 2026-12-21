@@ -20,11 +20,7 @@ def evaluate(model, data):
 def train(model, train_data, val_data, epochs=10, batch_size=256, lr=2e-3, weight_decay=1e-4,
           warmup_frac=0.05, clip=1.0, patience=None, class_weights=None, monitor=None,
           verbose=True, seed=0, max_seconds=None, workers=1):
-    """Train and return one record per epoch. Keeps the best validation weights.
-
-    Data is (numeric rows, categorical columns, class ids). workers > 1 splits
-    every batch across that many processes.
-    """
+    """Keep the best validation weights; return one record per epoch. Data is a Split."""
     train_data = Split(*train_data)
     n_rows = len(train_data.targets)
     total_steps = math.ceil(n_rows / batch_size) * epochs
@@ -59,7 +55,7 @@ def train(model, train_data, val_data, epochs=10, batch_size=256, lr=2e-3, weigh
 
 
 def _run_epoch(gradients, optimizer, batches, schedule, clip, monitor):
-    """Return the mean training loss and the share of clipped steps."""
+    """Return (mean loss, share of clipped steps)."""
     loss_sum = n_rows = 0
     scales = []
     for ids in batches:

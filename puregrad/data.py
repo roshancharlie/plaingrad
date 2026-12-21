@@ -38,11 +38,7 @@ class Dataset(NamedTuple):
 
 def build_dataset(rows, numeric, target, class_names, categorical=lambda row: [],
                   log_columns=(), seed=42, val_frac=0.1, test_frac=0.2):
-    """Shuffle, split and encode raw rows of any table.
-
-    numeric, categorical and target are functions that read their values from one row.
-    log_columns are positions of heavy-tailed numeric columns.
-    """
+    """Split and encode a table; numeric, categorical and target each read one row."""
     rows = list(rows)
     random.Random(seed).shuffle(rows)
     n_test, n_val = int(len(rows) * test_frac), int(len(rows) * val_frac)
@@ -50,7 +46,7 @@ def build_dataset(rows, numeric, target, class_names, categorical=lambda row: []
 
     def read_numeric(row):
         values = numeric(row)
-        for j in log_columns:
+        for j in log_columns:  # heavy-tailed columns
             values[j] = math.copysign(math.log1p(abs(values[j])), values[j])
         return values
 

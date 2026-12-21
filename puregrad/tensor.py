@@ -25,14 +25,14 @@ class Tensor:
 
     @classmethod
     def from_op(cls, data, parents, grad_fns):
-        """Result of an operation; grad_fns[i] maps its gradient to that of parents[i]."""
+        """grad_fns[i] maps this node's gradient to that of parents[i]."""
         node = cls.__new__(cls)
         node._setup(data, parents, grad_fns)
         return node
 
     @classmethod
     def constant(cls, rows):
-        """Input batch, dense or sparse, that never needs a gradient."""
+        """Input rows, dense or sparse, without a gradient."""
         node = cls.__new__(cls)
         node._setup(rows, requires_grad=False)
         return node
@@ -50,7 +50,7 @@ class Tensor:
                     parent.grad = grad if parent.grad is None else add_rows(parent.grad, grad)
 
     def _topological_order(self):
-        # Iterative, so very deep networks don't hit the recursion limit.
+        # Iterative: deep nets would hit the recursion limit.
         order, visited, stack = [], set(), [(self, False)]
         while stack:
             node, parents_done = stack.pop()
@@ -64,7 +64,7 @@ class Tensor:
 
 
 class Param(NamedTuple):
-    """A named trainable tensor; kind is weight, bias, embedding, ln_gain or ln_bias."""
+    """kind is weight, bias, embedding, ln_gain or ln_bias."""
 
     name: str
     kind: str

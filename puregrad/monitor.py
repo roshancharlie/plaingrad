@@ -20,7 +20,7 @@ def histogram(values, bins=30):
 
 
 def activation_stats(rows, activation, is_hidden=True):
-    """Spread of a layer's outputs, plus dead ReLU units or saturated tanh values."""
+    """Spread of a layer's outputs, plus dead ReLU or saturated tanh shares."""
     values = flatten(rows)
     mean, std = mean_and_std(values)
     stats = {"mean": mean, "std": std, "hist": histogram(values)}
@@ -46,13 +46,13 @@ class WeightMonitor:
 
     @contextmanager
     def watch_step(self):
-        """Wrap one optimizer step to record gradient norms and update sizes."""
+        """Wrap one optimizer step."""
         before = [param.tensor.data[:] for param in self.model.params]
         yield
         for param, old in zip(self.model.params, before):
             self._grad_norms[param.name].append(l2_norm(param.tensor.grad))
             old_norm = l2_norm(old)
-            # Biases start at 0, where the ratio means nothing.
+            # Biases start at 0: ratio is meaningless.
             if old_norm > 1e-6 * math.sqrt(param.size):
                 change = ([a - b for a, b in zip(*rows)] for rows in zip(param.tensor.data, old))
                 self._update_ratios[param.name].append(l2_norm(change) / old_norm)
