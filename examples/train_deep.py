@@ -13,7 +13,6 @@ from puregrad import (
     gradient_check,
     train,
 )
-from puregrad.autograd.ops import softmax_cross_entropy
 
 
 def parse_args():
@@ -47,13 +46,6 @@ def parse_args():
     return parser.parse_args()
 
 
-def check_gradients(net, batch):
-    def loss():
-        return softmax_cross_entropy(net.forward(batch.numeric, batch.categorical), batch.targets)
-
-    print(f"gradient check error {gradient_check(net.params, loss)['max_abs_error']:.1e}")
-
-
 def as_json(metrics):
     return json.dumps(json.loads(json.dumps(metrics), parse_float=lambda v: round(float(v), 4)))
 
@@ -73,7 +65,9 @@ def main():
                          block_expansion=args.expansion)
     print(f"{args.arch} {args.activation} width {args.width} depth {args.depth} "
           f"params {net.n_parameters():,}")
-    check_gradients(net, train_split.head(32))
+    batch = train_split.head(32)
+    check = gradient_check(net.params, lambda: net.loss(batch))
+    print(f"gradient check error {check['max_abs_error']:.1e}")
 
     monitor = WeightMonitor(net, data.val.head(1024)[:2]) if args.monitor else None
     start = time.perf_counter()

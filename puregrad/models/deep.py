@@ -4,7 +4,17 @@ import math
 import random
 from typing import NamedTuple
 
-from ..autograd.ops import activate, add, concat, dropout, embedding, layer_norm, linear, softmax
+from ..autograd.ops import (
+    activate,
+    add,
+    concat,
+    dropout,
+    embedding,
+    layer_norm,
+    linear,
+    softmax,
+    softmax_cross_entropy,
+)
 from ..autograd.tensor import Param, Tensor
 
 
@@ -105,6 +115,11 @@ class DeepTabularNet:
         if numeric and numeric[0]:
             parts.insert(0, Tensor.constant(numeric))
         return parts[0] if len(parts) == 1 else concat(parts)
+
+    def loss(self, data, class_weights=None, train=False):
+        numeric, categorical, targets = data
+        logits = self.forward(numeric, categorical, train)
+        return softmax_cross_entropy(logits, targets, class_weights)
 
     def predict_proba(self, numeric, categorical, chunk=2048):
         """One list of class probabilities per row."""
