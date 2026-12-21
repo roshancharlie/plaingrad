@@ -3,7 +3,7 @@ import math
 import random
 from typing import NamedTuple
 
-from .matrix import mean_and_std
+from .autograd.matrix import mean_and_std
 
 
 class Split(NamedTuple):

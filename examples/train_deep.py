@@ -13,7 +13,7 @@ from puregrad import (
     gradient_check,
     train,
 )
-from puregrad.ops import softmax_cross_entropy
+from puregrad.autograd.ops import softmax_cross_entropy
 
 
 def parse_args():

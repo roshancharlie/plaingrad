@@ -6,7 +6,7 @@ from itertools import product
 from pathlib import Path
 
 from puregrad import DeepTabularNet, Split, TrainingConfig, gradient_check, train
-from puregrad.ops import softmax_cross_entropy
+from puregrad.autograd.ops import softmax_cross_entropy
 from tests.test_engine import max_difference
 
 RESULTS = Path(__file__).resolve().parent.parent / "results"
