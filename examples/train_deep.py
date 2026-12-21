@@ -1,10 +1,18 @@
 """Train and evaluate a DeepTabularNet on one of the example datasets."""
 import argparse
 import json
+import math
 import time
 
 from examples.datasets import LOADERS
-from puregrad import DeepTabularNet, WeightMonitor, evaluate, gradient_check, train
+from puregrad import (
+    DeepTabularNet,
+    TrainingConfig,
+    WeightMonitor,
+    evaluate,
+    gradient_check,
+    train,
+)
 from puregrad.ops import softmax_cross_entropy
 
 
@@ -29,7 +37,8 @@ def parse_args():
     option("--lr", type=float, default=2e-3)
     option("--weight-decay", type=float, default=1e-4)
     option("--patience", type=int, help="stop after this many epochs without improvement")
-    option("--max-seconds", type=float, help="stop after the epoch that passes this time")
+    option("--max-seconds", type=float, default=math.inf,
+           help="stop after the epoch that passes this time")
     option("--workers", type=int, default=1)
 
     option("--monitor", help="write weight and activation statistics to this JSON file")
@@ -68,9 +77,10 @@ def main():
 
     monitor = WeightMonitor(net, data.val.head(1024)[:2]) if args.monitor else None
     start = time.perf_counter()
-    history = train(net, train_split, data.val, epochs=args.epochs, batch_size=args.batch_size,
-                    lr=args.lr, weight_decay=args.weight_decay, patience=args.patience,
-                    monitor=monitor, max_seconds=args.max_seconds, workers=args.workers)
+    config = TrainingConfig(epochs=args.epochs, batch_size=args.batch_size, lr=args.lr,
+                            weight_decay=args.weight_decay, patience=args.patience,
+                            max_seconds=args.max_seconds, workers=args.workers)
+    history = train(net, train_split, data.val, config, monitor)
     seconds = time.perf_counter() - start
     rows_per_second = len(train_split.targets) * len(history) / seconds
     print(f"trained in {seconds:.1f}s, {rows_per_second:,.0f} rows/s")
