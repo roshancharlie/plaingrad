@@ -1,10 +1,9 @@
-"""Classification metrics."""
 import math
 from collections import Counter
 
 
 def classification_metrics(probs, targets):
-    """probs holds one probability per class for each row; targets are class ids."""
+    """probs has one row of class probabilities per target."""
     n, n_classes = len(targets), len(probs[0])
     predicted = [max(range(n_classes), key=row.__getitem__) for row in probs]
     log_likelihood = math.fsum(math.log(max(row[t], 1e-15)) for row, t in zip(probs, targets))

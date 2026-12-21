@@ -15,11 +15,7 @@ class ResidualBlock(NamedTuple):
 
 
 class DeepTabularNet:
-    """Embeddings + numeric columns -> stem -> blocks -> class logits.
-
-    arch="resnet": blocks are x + W2 . dropout(act(W1 . LayerNorm(x)))
-    arch="mlp":    blocks are act(W . x), with no skips or normalization
-    """
+    """Multiclass classifier with residual blocks (arch="resnet") or plain layers ("mlp")."""
 
     def __init__(self, n_numeric, cat_cardinalities, n_classes, width=64, depth=3, emb_dim=8,
                  activation="relu", dropout=0.1, arch="resnet", block_expansion=2, seed=42):
@@ -51,7 +47,6 @@ class DeepTabularNet:
             self.blocks = [self._linear(f"layer{i}", width, width) for i in range(depth)]
         self.head = self._linear("head", width, n_classes, scale=0.5)
 
-    # -- parameters ------------------------------------------------------------
     def _param(self, name, kind, data):
         tensor = Tensor(data)
         self.params.append(Param(name, kind, tensor))
@@ -75,7 +70,7 @@ class DeepTabularNet:
                 self._param(f"{name}.bias", "bias", [[0.0] * fan_out]))
 
     def _residual_block(self, name, width, hidden, depth):
-        # A small output layer makes each block start close to the identity.
+        # Small fc2: blocks start near identity.
         return ResidualBlock(self._layer_norm(f"{name}.ln", width),
                              self._linear(f"{name}.fc1", width, hidden),
                              self._linear(f"{name}.fc2", hidden, width, 1.0 / math.sqrt(2 * depth)))
@@ -83,13 +78,8 @@ class DeepTabularNet:
     def n_parameters(self):
         return sum(param.size for param in self.params)
 
-    # -- forward ---------------------------------------------------------------
     def forward(self, numeric, categorical, train=False, record=None):
-        """Logits as a Tensor.
-
-        numeric is a list of rows (or None), categorical a list of index columns.
-        `record`, if given, collects each layer's outputs.
-        """
+        """Return logits for numeric rows and categorical columns; `record` collects activations."""
         record = {} if record is None else record
         p = self.dropout if train else 0.0
         x = linear(self._input_features(numeric, categorical), *self.stem)
@@ -125,7 +115,6 @@ class DeepTabularNet:
             probs.extend(softmax(row)[0] for row in logits.data)
         return probs
 
-    # -- saving ----------------------------------------------------------------
     def state_dict(self):
         return {"config": self.config, "params": {p.name: p.tensor.data for p in self.params}}
 

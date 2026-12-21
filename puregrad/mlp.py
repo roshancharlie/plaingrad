@@ -12,7 +12,7 @@ from .tensor import Param, Tensor
 
 class TensorMLP:
     def __init__(self, layer_sizes, seed=42, activation="tanh", sparse_inputs="auto"):
-        """sparse_inputs: True, False, or "auto" (sparse when under 40% of inputs are non-zero)."""
+        """sparse_inputs="auto" uses sparse kernels when under 40% of inputs are non-zero."""
         if len(layer_sizes) < 2 or min(layer_sizes) <= 0:
             raise ValueError("layer_sizes must have at least two positive sizes")
         if layer_sizes[-1] != 1:
@@ -38,14 +38,13 @@ class TensorMLP:
         return layers
 
     def prepare(self, X):
-        """Convert rows to sparse form when that is faster."""
         if is_sparse(X):
             return X
         use_sparse = density(X) < 0.4 if self.sparse_inputs == "auto" else self.sparse_inputs
         return to_sparse(X) if use_sparse else X
 
     def forward(self, X, record=None):
-        """Logits as a Tensor. `record`, if given, collects each hidden layer's outputs."""
+        """Return logits; `record` collects activations."""
         record = {} if record is None else record
         x = Tensor.constant(X)
         *hidden, output = self.layers
@@ -69,13 +68,12 @@ class TensorMLP:
         return binary_cross_entropy(self.forward(X), y)
 
     def mean_loss(self, X, y):
-        """Loss over any number of rows, computed in chunks."""
         logits = Tensor.constant([[z] for z in self.logits(X)])
         return binary_cross_entropy(logits, y).data[0][0]
 
     def fit(self, X, y, epochs=20, learning_rate=0.01, batch_size=128, weight_decay=1e-5,
             gradient_clip=1.0, patience=None, min_delta=1e-6, validation_data=None, verbose=False):
-        """Train and return one record per epoch. Keeps the best validation weights."""
+        """Keep the best validation weights; return one record per epoch."""
         self._check_training_data(X, y)
         X = self.prepare(X)
         self.optimizer.weight_decay = weight_decay
@@ -99,7 +97,7 @@ class TensorMLP:
         return history
 
     def _run_epoch(self, X, y, batches, learning_rate, gradient_clip):
-        """Return the mean loss seen while training and the share of clipped steps."""
+        """Return (mean loss, share of clipped steps)."""
         loss_sum, scales = 0.0, []
         for ids in batches:
             loss = self.loss([X[i] for i in ids], [y[i] for i in ids])

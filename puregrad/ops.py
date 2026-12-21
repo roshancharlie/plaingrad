@@ -22,7 +22,7 @@ def linear(x, weight, bias):
         out = [[dot(row, column) + bv for column, bv in zip(columns, b)] for row in rows]
 
     def x_grad(u):
-        if len(w[0]) == 1:  # one output unit: a plain product is faster than dot()
+        if len(w[0]) == 1:  # faster than dot() for one output
             return [[g * wv for (wv,) in w] for (g,) in u]
         return dot_products(u, w)
 
@@ -64,7 +64,7 @@ def embedding(indices, table):
 
 
 def dropout(x, p, rng):
-    """Zero each value with probability p and scale up the rest."""
+    """Inverted dropout: survivors are scaled up."""
     if p <= 0.0:
         return x
     keep = 1.0 / (1.0 - p)
@@ -73,7 +73,6 @@ def dropout(x, p, rng):
 
 
 def layer_norm(x, gain, shift, eps=1e-5):
-    """Normalize each row, then apply a learned gain and shift."""
     g, s = gain.data[0], shift.data[0]
     n = len(g)
     normed, inverse_stds = [], []
@@ -101,7 +100,6 @@ def layer_norm(x, gain, shift, eps=1e-5):
                           (x_grad, gain_grad, lambda u: [column_sums(u)]))
 
 
-# -- activations ---------------------------------------------------------------
 class Activation(NamedTuple):
     forward: Callable  # inputs -> outputs
     slope: Callable    # (inputs, outputs) -> derivatives
@@ -158,7 +156,6 @@ def activate(x, name):
     return Tensor.from_op(out, (x,), (x_grad,))
 
 
-# -- losses --------------------------------------------------------------------
 def sigmoid(z):
     if z >= 0:
         return 1.0 / (1.0 + math.exp(-z))

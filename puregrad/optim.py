@@ -5,10 +5,7 @@ from .matrix import l2_norm, zeros
 
 
 class Adam:
-    """Adam with weight decay on weights only, never on biases, gains or embeddings.
-
-    decoupled=True is AdamW; decoupled=False adds the decay to the gradient (L2).
-    """
+    """AdamW, or Adam with L2 if decoupled=False. Only "weight" params decay."""
 
     def __init__(self, params, weight_decay=0.0, decoupled=True, betas=(0.9, 0.999), eps=1e-8):
         self.params = params
@@ -44,9 +41,8 @@ class Adam:
         return weights, means, variances
 
     def snapshot(self):
-        """Copy the weights and optimizer state."""
         weights = [p.tensor.data for p in self.params]
-        # Training replaces rows instead of editing them, so copying the outer lists is enough.
+        # Rows are replaced, never edited: shallow copies suffice.
         return self.steps, *([rows[:] for rows in group]
                              for group in (weights, self.means, self.variances))
 
@@ -57,7 +53,7 @@ class Adam:
 
 
 def clip_scale(params, max_norm):
-    """Factor that brings the global gradient norm down to max_norm (1.0 if already below)."""
+    """Factor that caps the global gradient norm at max_norm."""
     norm = l2_norm(row for p in params for row in p.tensor.grad)
     return max_norm / norm if max_norm and norm > max_norm else 1.0
 
