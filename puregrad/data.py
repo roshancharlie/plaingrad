@@ -37,7 +37,7 @@ class Dataset(NamedTuple):
     target_scale: tuple       # mean and std of the numbers to predict
 
 
-def build_dataset(rows, numeric, target, class_names=None, categorical=lambda row: [],
+def build_dataset(rows, numeric, target, class_names=None, categorical=lambda row: [], *,
                   log_columns=(), seed=42, val_frac=0.1, test_frac=0.2):
     """Split and encode a table; numeric, categorical and target each read one row.
 

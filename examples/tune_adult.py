@@ -19,8 +19,8 @@ def main():
     for hidden, activation, lr in product(HIDDEN_LAYERS, ACTIVATIONS, LEARNING_RATES):
         start = time.perf_counter()
         model = TensorMLP([len(X[0]), *hidden, 1], activation=activation)
-        history = model.fit(X, y, epochs=25, learning_rate=lr, patience=4, min_delta=1e-5,
-                            validation_data=(X_val, y_val))
+        history = model.fit(X, y, validation_data=(X_val, y_val), epochs=25, lr=lr, patience=4,
+                            min_delta=1e-5)
         val_loss = min(record["val_loss"] for record in history)
         accuracy = sum(p == t for p, t in zip(model.predict(X_val), y_val)) / len(y_val)
         settings = f"{str(hidden):8s} {activation:4s} lr={lr:<5}"
