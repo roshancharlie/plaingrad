@@ -47,7 +47,8 @@ def parse_args():
 
 
 def as_json(metrics):
-    return json.dumps(json.loads(json.dumps(metrics), parse_float=lambda v: round(float(v), 4)))
+    return json.dumps({name: [round(v, 4) for v in value] if isinstance(value, list)
+                       else round(value, 4) for name, value in metrics.items()})
 
 
 def main():
