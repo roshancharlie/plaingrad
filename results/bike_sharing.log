@@ -1,0 +1,26 @@
+train 12,167 val 1,737 test 3,475
+resnet relu width 32 depth 3 params 15,585
+gradient check error 2.9e-10
+epoch  1 train_loss 0.7869 val_loss 0.4192 val_rmse 117.1194 val_mae 85.5006 val_r2 0.6064 clip_frac 0.9375 27.3s
+epoch  2 train_loss 0.2404 val_loss 0.1402 val_rmse 67.7236 val_mae 48.8537 val_r2 0.8684 clip_frac 0.5417 8.8s
+epoch  3 train_loss 0.1207 val_loss 0.0931 val_rmse 55.1848 val_mae 38.5559 val_r2 0.9126 clip_frac 0.3021 11.8s
+epoch  4 train_loss 0.0888 val_loss 0.0698 val_rmse 47.7905 val_mae 32.1545 val_r2 0.9345 clip_frac 0.0833 13.6s
+epoch  5 train_loss 0.0789 val_loss 0.0610 val_rmse 44.6861 val_mae 29.3620 val_r2 0.9427 clip_frac 0.0521 9.2s
+epoch  6 train_loss 0.0698 val_loss 0.0621 val_rmse 45.0779 val_mae 29.7772 val_r2 0.9417 clip_frac 0.0000 7.1s
+epoch  7 train_loss 0.0655 val_loss 0.0567 val_rmse 43.0900 val_mae 28.2470 val_r2 0.9467 clip_frac 0.0104 10.4s
+epoch  8 train_loss 0.0622 val_loss 0.0578 val_rmse 43.4799 val_mae 28.4895 val_r2 0.9458 clip_frac 0.0208 7.3s
+epoch  9 train_loss 0.0605 val_loss 0.0575 val_rmse 43.3964 val_mae 27.8258 val_r2 0.9460 clip_frac 0.0104 7.3s
+epoch 10 train_loss 0.0578 val_loss 0.0574 val_rmse 43.3496 val_mae 27.7201 val_r2 0.9461 clip_frac 0.0208 7.1s
+epoch 11 train_loss 0.0556 val_loss 0.0582 val_rmse 43.6557 val_mae 28.4749 val_r2 0.9453 clip_frac 0.0104 8.3s
+epoch 12 train_loss 0.0545 val_loss 0.0564 val_rmse 42.9544 val_mae 27.0160 val_r2 0.9471 clip_frac 0.0104 7.2s
+epoch 13 train_loss 0.0514 val_loss 0.0538 val_rmse 41.9581 val_mae 26.5084 val_r2 0.9495 clip_frac 0.0000 7.1s
+epoch 14 train_loss 0.0495 val_loss 0.0559 val_rmse 42.7707 val_mae 26.9185 val_r2 0.9475 clip_frac 0.0104 7.2s
+epoch 15 train_loss 0.0496 val_loss 0.0537 val_rmse 41.9335 val_mae 26.2707 val_r2 0.9495 clip_frac 0.0000 16.7s
+epoch 16 train_loss 0.0475 val_loss 0.0528 val_rmse 41.5635 val_mae 25.9671 val_r2 0.9504 clip_frac 0.0000 8.8s
+epoch 17 train_loss 0.0476 val_loss 0.0530 val_rmse 41.6451 val_mae 25.8975 val_r2 0.9502 clip_frac 0.0104 8.1s
+epoch 18 train_loss 0.0468 val_loss 0.0522 val_rmse 41.3367 val_mae 25.6003 val_r2 0.9510 clip_frac 0.0104 7.2s
+epoch 19 train_loss 0.0468 val_loss 0.0528 val_rmse 41.5673 val_mae 25.7790 val_r2 0.9504 clip_frac 0.0104 25.6s
+epoch 20 train_loss 0.0459 val_loss 0.0533 val_rmse 41.7521 val_mae 25.7667 val_r2 0.9500 clip_frac 0.0104 19.5s
+trained in 225.7s, 1,078 rows/s
+BEST VAL {"epoch": 18, "train_loss": 0.0468, "val_loss": 0.0522, "val_rmse": 41.3367, "val_mae": 25.6003, "val_r2": 0.951, "clip_frac": 0.0104, "epoch_seconds": 7.2353, "lr_end": 0.0002}
+TEST {"loss": 0.0564, "rmse": 42.975, "mae": 26.0014, "r2": 0.9432}

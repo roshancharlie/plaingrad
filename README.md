@@ -2,7 +2,7 @@
 
 Deep learning for tables, written with only Python's standard library. It predicts classes or numbers. No NumPy, no PyTorch: the autodiff engine, layers, optimizer, data handling and multi-process training are all plain Python.
 
-It is small enough to read, and it works at real scale. A 36,471-parameter residual network reaches **91.08% test accuracy on UCI Covertype** (581,012 rows, 7 classes), where always guessing the most common class gets 48.8%.
+It is small enough to read, and it works at real scale. A 36,471-parameter residual network reaches **91.08% test accuracy on UCI Covertype** (581,012 rows, 7 classes), where always guessing the most common class gets 48.8%. It also predicts hourly bike rentals to within 26 bikes on average ([results](docs/results.md)).
 
 ## Why residual blocks
 

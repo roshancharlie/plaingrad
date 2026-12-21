@@ -1,6 +1,6 @@
 # Results
 
-All numbers come from the logs in [`results/`](../results). They were recorded before the code was reorganized into this package, on 2 CPU cores.
+All numbers come from the logs in [`results/`](../results). The classification runs were recorded before the code was reorganized into this package, on 2 CPU cores. Scoring the saved Covertype model with the current code gives the same 91.08%.
 
 ## Covertype
 
@@ -27,6 +27,21 @@ All numbers come from the logs in [`results/`](../results). They were recorded b
 
 Validation loss was still falling at epoch 7, so longer training would probably help.
 
+## Bike Sharing (predicting a number)
+
+17,379 hours of bike rentals, split into 12,167 training, 1,737 validation and 3,475 test rows. The task is to predict how many bikes were rented in an hour from the weather, season, hour and day.
+
+**Model:** a residual network with 3 blocks and 15,585 parameters, trained for 20 epochs in under 4 minutes with 2 worker processes. The weights from epoch 18, the best on validation, were kept.
+
+| Test metric | Model | Always predicting the average |
+|---|---|---|
+| RMSE | 43.0 bikes | 180.4 bikes |
+| MAE | 26.0 bikes | |
+| R² | 0.943 | about 0 |
+
+- The columns `casual` and `registered` are left out, because they add up to the answer.
+- Rows are split at random, so the model sees other hours of the same days. This measures filling in missing hours, not forecasting future ones, which would be harder.
+
 ## What the weights and biases did
 
 `WeightMonitor` recorded every tensor once per epoch.
@@ -47,7 +62,8 @@ Validation loss was still falling at epoch 7, so longer training would probably 
 
 ## Data
 
-Both datasets are from the UCI Machine Learning Repository, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `examples/download_data.py` fetches them.
+All three datasets are from the UCI Machine Learning Repository, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `examples/download_data.py` fetches them.
 
 - Blackard, J. (1998). *Covertype*. <https://doi.org/10.24432/C50K5N>
 - Becker, B. and Kohavi, R. (1996). *Adult*. <https://doi.org/10.24432/C5XW20>
+- Fanaee-T, H. (2013). *Bike Sharing*. <https://doi.org/10.24432/C5W894>
