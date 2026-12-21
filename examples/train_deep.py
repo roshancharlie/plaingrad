@@ -1,29 +1,88 @@
-import sys, time, json, argparse; sys.path.insert(0,'.')
-from puregrad import data as td, deep as d
-p=argparse.ArgumentParser()
-p.add_argument('--dataset',default='adult'); p.add_argument('--path')
-p.add_argument('--arch',default='resnet'); p.add_argument('--act',default='relu')
-p.add_argument('--width',type=int,default=64); p.add_argument('--depth',type=int,default=3)
-p.add_argument('--emb',type=int,default=8); p.add_argument('--dropout',type=float,default=0.1)
-p.add_argument('--epochs',type=int,default=10); p.add_argument('--bs',type=int,default=256)
-p.add_argument('--lr',type=float,default=2e-3); p.add_argument('--wd',type=float,default=1e-4)
-p.add_argument('--patience',type=int,default=None); p.add_argument('--max-rows',type=int,default=None)
-p.add_argument('--max-train',type=int,default=None); p.add_argument('--max-seconds',type=float,default=None)
-p.add_argument('--workers',type=int,default=1); p.add_argument('--expansion',type=int,default=2); p.add_argument('--monitor',default=None); p.add_argument('--save',default=None); p.add_argument('--test',action='store_true')
-a=p.parse_args()
-if a.dataset=='adult': tr,va,te,cards,C,names=td.load_adult(a.path)
-else: tr,va,te,cards,C,names=td.load_covertype(a.path,max_rows=a.max_rows)
-if a.max_train: tr=(tr[0][:a.max_train],[c[:a.max_train] for c in tr[1]],tr[2][:a.max_train])
-print(f"train {len(tr[2]):,} val {len(va[2]):,} test {len(te[2]):,} numeric {len(tr[0][0])} cats {cards} classes {C}")
-net=d.DeepTabularNet(len(tr[0][0]),cards,C,width=a.width,depth=a.depth,emb_dim=a.emb,activation=a.act,dropout=a.dropout,arch=a.arch,block_expansion=a.expansion)
-print(f"{a.arch} {a.act} width {a.width} depth {a.depth} params {net.n_parameters():,}")
-gc=d.gradient_check(net,tr[0][:32],[c[:32] for c in tr[1]],tr[2][:32],samples=40); print("grad check",f"{gc['max_abs_error']:.1e}")
-mon=d.WeightMonitor(net,(va[0][:1024],[c[:1024] for c in va[1]])) if a.monitor else None
-h=d.train(net,tr,va,epochs=a.epochs,batch_size=a.bs,lr=a.lr,weight_decay=a.wd,patience=a.patience,monitor=mon,max_seconds=a.max_seconds,workers=a.workers)
-best=min(h,key=lambda r:r['val_loss'])
-print("BEST VAL",json.dumps({k:round(v,4) for k,v in best.items()}))
-if a.test:
-    r=d.evaluate(net,*te,C); print("TEST",json.dumps({k:(round(v,4) if isinstance(v,float) else [round(x,3) for x in v]) for k,v in r.items()}))
-if mon: mon.save(a.monitor)
-if a.save: net.save(a.save)
-print(f"train time {net.training_seconds:.1f}s, {len(tr[2])*len(h)/net.training_seconds:,.0f} rows/s")
+"""Train and evaluate a DeepTabularNet on one of the example datasets."""
+import argparse
+import json
+import time
+
+from examples.datasets import LOADERS
+from puregrad import DeepTabularNet, WeightMonitor, evaluate, gradient_check, train
+from puregrad.ops import softmax_cross_entropy
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__)
+    option = parser.add_argument
+    option("--dataset", choices=LOADERS, default="adult")
+    option("--path", help="data file (default: the one download_data.py writes)")
+    option("--max-rows", type=int, help="use a random subset of the dataset")
+    option("--max-train", type=int, help="use only this many training rows")
+
+    option("--arch", choices=["resnet", "mlp"], default="resnet")
+    option("--activation", choices=["relu", "tanh", "gelu"], default="relu")
+    option("--width", type=int, default=64)
+    option("--depth", type=int, default=3)
+    option("--expansion", type=int, default=2, help="hidden width of a block / --width")
+    option("--embedding", type=int, default=8, help="size of each category embedding")
+    option("--dropout", type=float, default=0.1)
+
+    option("--epochs", type=int, default=10)
+    option("--batch-size", type=int, default=256)
+    option("--lr", type=float, default=2e-3)
+    option("--weight-decay", type=float, default=1e-4)
+    option("--patience", type=int, help="stop after this many epochs without improvement")
+    option("--max-seconds", type=float, help="stop after the epoch that passes this time")
+    option("--workers", type=int, default=1)
+
+    option("--monitor", help="write weight and activation statistics to this JSON file")
+    option("--save", help="write the trained model to this JSON file")
+    option("--test", action="store_true", help="also evaluate on the test split")
+    return parser.parse_args()
+
+
+def check_gradients(net, batch):
+    def loss():
+        return softmax_cross_entropy(net.forward(batch.numeric, batch.categorical), batch.targets)
+
+    print(f"gradient check error {gradient_check(net.params, loss)['max_abs_error']:.1e}")
+
+
+def as_json(metrics):
+    return json.dumps(json.loads(json.dumps(metrics), parse_float=lambda v: round(float(v), 4)))
+
+
+def main():
+    args = parse_args()
+    load = LOADERS[args.dataset]
+    options = {"path": args.path} if args.path else {}
+    data = load(max_rows=args.max_rows, **options)
+    train_split = data.train.head(args.max_train) if args.max_train else data.train
+    print(f"train {len(train_split.targets):,} val {len(data.val.targets):,} "
+          f"test {len(data.test.targets):,} classes {len(data.class_names)}")
+
+    net = DeepTabularNet(len(train_split.numeric[0]), data.cardinalities, len(data.class_names),
+                         width=args.width, depth=args.depth, emb_dim=args.embedding,
+                         activation=args.activation, dropout=args.dropout, arch=args.arch,
+                         block_expansion=args.expansion)
+    print(f"{args.arch} {args.activation} width {args.width} depth {args.depth} "
+          f"params {net.n_parameters():,}")
+    check_gradients(net, train_split.head(32))
+
+    monitor = WeightMonitor(net, data.val.head(1024)[:2]) if args.monitor else None
+    start = time.perf_counter()
+    history = train(net, train_split, data.val, epochs=args.epochs, batch_size=args.batch_size,
+                    lr=args.lr, weight_decay=args.weight_decay, patience=args.patience,
+                    monitor=monitor, max_seconds=args.max_seconds, workers=args.workers)
+    seconds = time.perf_counter() - start
+    rows_per_second = len(train_split.targets) * len(history) / seconds
+    print(f"trained in {seconds:.1f}s, {rows_per_second:,.0f} rows/s")
+    print("BEST VAL", as_json(min(history, key=lambda record: record["val_loss"])))
+
+    if args.test:
+        print("TEST", as_json(evaluate(net, data.test)))
+    if monitor:
+        monitor.save(args.monitor)
+    if args.save:
+        net.save(args.save)
+
+
+if __name__ == "__main__":
+    main()
