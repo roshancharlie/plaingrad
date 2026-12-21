@@ -1,5 +1,5 @@
 import sys, time, json, argparse; sys.path.insert(0,'.')
-import tabular_data as td, pure_python_deep_nn as d
+from puregrad import data as td, deep as d
 p=argparse.ArgumentParser()
 p.add_argument('--dataset',default='adult'); p.add_argument('--path')
 p.add_argument('--arch',default='resnet'); p.add_argument('--act',default='relu')

@@ -13,7 +13,7 @@ Examples:
 from __future__ import annotations
 import argparse, csv, io, math, random, time, urllib.request, zipfile
 from pathlib import Path
-from pure_python_tensor_autodiff_nn import TensorMLP, finite_difference_gradient_check
+from puregrad.tensor import TensorMLP, finite_difference_gradient_check
 
 
 def synthetic_data(n, seed=2026, n_features=8):

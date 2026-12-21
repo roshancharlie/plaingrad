@@ -21,7 +21,7 @@ import time
 from operator import add
 from typing import Sequence
 
-from pure_python_tensor_autodiff_nn import Tensor, _dot, _zeros
+from .tensor import Tensor, _dot, _zeros
 
 _exp, _log, _sqrt = math.exp, math.log, math.sqrt
 
