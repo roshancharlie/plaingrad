@@ -1,4 +1,4 @@
-"""Download the UCI Adult and Covertype datasets into data/ (both CC BY 4.0)."""
+"""Download the UCI Adult and Covertype datasets (both CC BY 4.0) into data/."""
 import argparse
 import io
 import urllib.request

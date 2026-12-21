@@ -1,0 +1,47 @@
+"""Dataset encoding and metrics."""
+import unittest
+from statistics import fmean, pstdev
+
+from puregrad import build_dataset
+from puregrad.metrics import classification_metrics
+
+
+class BuildDatasetTest(unittest.TestCase):
+    def setUp(self):
+        rows = [(float(i), f"group{i}", i % 2) for i in range(100)]
+        self.data = build_dataset(rows, numeric=lambda row: [row[0]],
+                                  categorical=lambda row: [row[1]],
+                                  target=lambda row: row[2], class_names=["even", "odd"])
+
+    def test_split_sizes(self):
+        sizes = [len(split.targets) for split in (self.data.train, self.data.val, self.data.test)]
+        self.assertEqual(sizes, [70, 10, 20])
+
+    def test_scaling_uses_training_rows(self):
+        column = [row[0] for row in self.data.train.numeric]
+        self.assertAlmostEqual(fmean(column), 0.0)
+        self.assertAlmostEqual(pstdev(column), 1.0)
+
+    def test_unseen_categories_become_zero(self):
+        # Every row has its own category, so none in the test split was seen in training.
+        self.assertEqual(set(self.data.test.categorical[0]), {0})
+        self.assertNotIn(0, self.data.train.categorical[0])
+
+    def test_one_hot(self):
+        rows = self.data.train.one_hot(self.data.cardinalities)
+        self.assertEqual({len(row) for row in rows}, {1 + 71})
+        self.assertEqual({sum(row[1:]) for row in rows}, {1.0})
+
+
+class MetricsTest(unittest.TestCase):
+    def test_known_values(self):
+        probs = [[0.9, 0.1], [0.6, 0.4], [0.2, 0.8], [0.3, 0.7]]
+        metrics = classification_metrics(probs, [0, 1, 1, 1])
+        self.assertAlmostEqual(metrics["accuracy"], 0.75)
+        self.assertAlmostEqual(metrics["per_class_precision"][0], 0.5)
+        self.assertAlmostEqual(metrics["per_class_recall"][1], 2 / 3)
+        self.assertAlmostEqual(metrics["macro_f1"], (2 / 3 + 0.8) / 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
