@@ -8,8 +8,6 @@ from pathlib import Path
 from puregrad import DeepTabularNet, Split, gradient_check, train
 from tests.test_engine import max_difference
 
-RESULTS = Path(__file__).resolve().parent.parent / "results"
-
 
 def random_split(n_rows, seed=0):
     """5 numeric columns, categories of size 4 and 7, and 3 classes."""
@@ -75,13 +73,6 @@ class SavingTest(unittest.TestCase):
             loaded = DeepTabularNet.load(path)
         self.assertEqual(net.predict_proba(None, categorical),
                          loaded.predict_proba(None, categorical))
-
-    def test_published_model_loads(self):
-        net = DeepTabularNet.load(RESULTS / "final_resnet_model.json")
-        self.assertEqual(net.n_parameters(), 36_471)
-        for param in net.params:
-            rows = param.tensor.data
-            self.assertEqual((len(rows), len(rows[0])), param.tensor.shape)
 
 
 class ParallelTrainingTest(unittest.TestCase):

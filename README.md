@@ -2,7 +2,7 @@
 
 Deep learning for tables, written with only Python's standard library. It predicts classes or numbers. No NumPy, no PyTorch: the autodiff engine, layers, optimizer, data handling and multi-process training are all plain Python.
 
-It is small enough to read, and it works at real scale. A 36,471-parameter residual network reaches **91.08% test accuracy on UCI Covertype** (581,012 rows, 7 classes), where always guessing the most common class gets 48.8%. It also predicts hourly bike rentals to within 26 bikes on average ([results](docs/results.md)).
+It is small enough to read, and it works at real scale. A 36,471-parameter residual network reaches **91.08% test accuracy on UCI Covertype** (581,012 rows, 7 classes), where always guessing the most common class gets 48.8%. It also predicts hourly bike rentals to within 26 bikes on average ([results](#results)).
 
 ## Why residual blocks
 
@@ -14,7 +14,26 @@ Three networks, trained the same way on 100,000 Covertype rows for 6 epochs:
 | Deep ReLU MLP, 4 layers | 19,191 | 0.414 | 82.71% | 64.7% |
 | Residual net, 4 blocks | 36,471 | 0.376 | 84.29% | 4.9% |
 
-In the plain deep network, activations spread 3.4 times wider from layer 1 to layer 4, and 9.4% of the last layer's units died. The residual network had no dead units. [docs/results.md](docs/results.md) covers what the weights and biases did during training.
+In the plain deep network, activations spread 3.4 times wider from layer 1 to layer 4, and 9.4% of the last layer's units died. The residual network had no dead units.
+
+## Results
+
+Test scores on rows the models never trained on:
+
+| Dataset | Model | Score | Simple baseline |
+|---|---|---|---|
+| Covertype, 581,012 rows, 7 classes | 4 blocks, 36,471 parameters, 7 epochs | 91.08% accuracy, macro F1 0.861, log loss 0.223 | 48.8% (most common class) |
+| Bike Sharing, 17,379 hours, predicting a number | 3 blocks, 15,585 parameters, 20 epochs | RMSE 42.5, MAE 25.6, R² 0.945 | RMSE 180.4 (the average) |
+
+- The Covertype runs, including the comparison above, used Adam's `beta2` at 0.999. The default is now 0.95, so training again will give slightly different numbers.
+- `beta2` 0.95, suggested by [RealMLP](https://arxiv.org/abs/2407.04491), lowered Bike Sharing test RMSE on all three seeds tried, from 42.5 to 42.0 on average. `TensorMLP` keeps 0.999.
+- Bike Sharing leaves out the columns `casual` and `registered`, because they add up to the answer. Its rows are split at random, so the model fills in missing hours; forecasting future ones would be harder.
+
+## Design choices
+
+- **AdamW instead of L2:** L2 decay added to the gradient gets rescaled by Adam, so weights decay unevenly. `DeepTabularNet` applies decay separately, and never to biases, LayerNorm or embeddings. `TensorMLP` keeps the older L2 form.
+- **He initialization for ReLU and GELU:** Xavier starts ReLU layers too small.
+- **LayerNorm before each block:** with zero biases and plain ReLU, a row can switch off a whole layer. The next layer then sits exactly on ReLU's corner, where the gradient is undefined.
 
 ## Install
 
@@ -100,7 +119,7 @@ python -m examples.train_deep --dataset covertype --depth 4 --expansion 1 --drop
     --epochs 7 --workers 2 --test --save runs/model.json --monitor runs/monitor.json
 ```
 
-The trained model is in `results/`; load it with `DeepTabularNet.load("results/final_resnet_model.json")`.
+Load a saved model with `DeepTabularNet.load("runs/model.json")`.
 
 ## Tests
 
@@ -112,4 +131,8 @@ The tests compare every operation's gradient with finite differences, `TensorMLP
 
 ## License
 
-MIT. The datasets are not included; see [docs/results.md](docs/results.md#data) for their credits.
+MIT. The datasets are not included. All three are from the UCI Machine Learning Repository, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+
+- Blackard, J. (1998). *Covertype*. <https://doi.org/10.24432/C50K5N>
+- Becker, B. and Kohavi, R. (1996). *Adult*. <https://doi.org/10.24432/C5XW20>
+- Fanaee-T, H. (2013). *Bike Sharing*. <https://doi.org/10.24432/C5W894>
