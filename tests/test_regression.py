@@ -4,14 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from puregrad import (
-    DeepTabularNet,
-    TrainingConfig,
-    build_dataset,
-    evaluate,
-    gradient_check,
-    train,
-)
+from puregrad import DeepTabularNet, build_dataset, evaluate, gradient_check, train
 from puregrad.metrics import regression_metrics
 from tests.test_engine import max_difference
 
@@ -46,8 +39,8 @@ class RegressionTest(unittest.TestCase):
     def test_learns_and_reloads_in_real_units(self):
         data = price_table(1000)
         net = small_net(data)
-        config = TrainingConfig(epochs=10, batch_size=32, lr=0.01)
-        history = train(net, data.train, data.val, config, verbose=False)
+        history = train(net, data.train, data.val, epochs=10, batch_size=32, lr=0.01,
+                        verbose=False)
         scores = evaluate(net, data.test)
         self.assertGreater(scores["r2"], 0.9)
         self.assertLess(scores["rmse"], 15)
@@ -65,8 +58,8 @@ class RegressionTest(unittest.TestCase):
         weights = []
         for workers in (1, 2, 3):
             net = small_net(data)
-            config = TrainingConfig(epochs=2, batch_size=16, workers=workers)
-            train(net, data.train, data.val, config, verbose=False)
+            train(net, data.train, data.val, epochs=2, batch_size=16, workers=workers,
+                  verbose=False)
             weights.append([param.tensor.data for param in net.params])
         self.assertLess(max_difference(weights[0], weights[1]), 1e-9)
         self.assertLess(max_difference(weights[0], weights[2]), 1e-9)

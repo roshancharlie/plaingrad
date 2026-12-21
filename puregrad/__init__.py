@@ -5,7 +5,7 @@ from .data import Dataset, Split, build_dataset
 from .models.deep import DeepTabularNet
 from .models.mlp import TensorMLP
 from .training.monitor import WeightMonitor
-from .training.trainer import TrainingConfig, evaluate, train
+from .training.trainer import evaluate, train
 
-__all__ = ["Dataset", "DeepTabularNet", "Split", "Tensor", "TensorMLP", "TrainingConfig",
-           "WeightMonitor", "build_dataset", "evaluate", "gradient_check", "train"]
+__all__ = ["Dataset", "DeepTabularNet", "Split", "Tensor", "TensorMLP", "WeightMonitor",
+           "build_dataset", "evaluate", "gradient_check", "train"]

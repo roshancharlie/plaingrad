@@ -5,7 +5,7 @@ import unittest
 from itertools import product
 from pathlib import Path
 
-from puregrad import DeepTabularNet, Split, TrainingConfig, gradient_check, train
+from puregrad import DeepTabularNet, Split, gradient_check, train
 from tests.test_engine import max_difference
 
 RESULTS = Path(__file__).resolve().parent.parent / "results"
@@ -52,6 +52,19 @@ class GradientTest(unittest.TestCase):
         self.assert_gradients_match(small_net(), class_weights=[1.0, 2.0, 0.5])
 
 
+class OptionsTest(unittest.TestCase):
+    def test_unknown_or_invalid_options_are_rejected(self):
+        data = random_split(8)
+        for error, action in (
+            (TypeError, lambda: small_net(activaton="relu")),
+            (ValueError, lambda: small_net(activation="sigmoid")),
+            (ValueError, lambda: small_net(arch="cnn")),
+            (TypeError, lambda: train(small_net(), data, data, patiense=3)),
+        ):
+            with self.assertRaises(error):
+                action()
+
+
 class SavingTest(unittest.TestCase):
     def test_round_trip_without_numeric_columns(self):
         categorical = random_split(24).categorical
@@ -78,9 +91,8 @@ class ParallelTrainingTest(unittest.TestCase):
         weights = []
         for workers in (1, 2, 3):
             net = small_net()
-            config = TrainingConfig(epochs=2, batch_size=16, workers=workers,
-                                    class_weights=[1.0, 2.5, 0.5])
-            train(net, data, data.head(20), config, verbose=False)
+            train(net, data, data.head(20), epochs=2, batch_size=16, workers=workers,
+                  class_weights=[1.0, 2.5, 0.5], verbose=False)
             weights.append([param.tensor.data for param in net.params])
         self.assertLess(max_difference(weights[0], weights[1]), 1e-9)
         self.assertLess(max_difference(weights[0], weights[2]), 1e-9)

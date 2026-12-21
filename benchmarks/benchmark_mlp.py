@@ -61,9 +61,9 @@ def main():
     before = score(model, X_test, y_test)
 
     start = time.perf_counter()
-    history = model.fit(X, y, epochs=args.epochs, learning_rate=args.lr, patience=args.patience,
-                        batch_size=args.batch_size, weight_decay=args.weight_decay,
-                        validation_data=(X_val, y_val))
+    history = model.fit(X, y, validation_data=(X_val, y_val), epochs=args.epochs,
+                        batch_size=args.batch_size, lr=args.lr, patience=args.patience,
+                        weight_decay=args.weight_decay)
     seconds = time.perf_counter() - start
     print(f"{len(history)} epochs in {seconds:.2f}s, {len(X) * len(history) / seconds:,.0f} rows/s")
 

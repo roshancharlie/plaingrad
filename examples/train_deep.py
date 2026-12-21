@@ -5,14 +5,7 @@ import math
 import time
 
 from examples.datasets import LOADERS
-from puregrad import (
-    DeepTabularNet,
-    TrainingConfig,
-    WeightMonitor,
-    evaluate,
-    gradient_check,
-    train,
-)
+from puregrad import DeepTabularNet, WeightMonitor, evaluate, gradient_check, train
 
 
 def parse_args():
@@ -73,10 +66,9 @@ def main():
 
     monitor = WeightMonitor(net, data.val.head(1024)[:2]) if args.monitor else None
     start = time.perf_counter()
-    config = TrainingConfig(epochs=args.epochs, batch_size=args.batch_size, lr=args.lr,
-                            weight_decay=args.weight_decay, patience=args.patience,
-                            max_seconds=args.max_seconds, workers=args.workers)
-    history = train(net, train_split, data.val, config, monitor)
+    history = train(net, train_split, data.val, epochs=args.epochs, batch_size=args.batch_size,
+                    lr=args.lr, workers=args.workers, weight_decay=args.weight_decay,
+                    patience=args.patience, max_seconds=args.max_seconds, monitor=monitor)
     seconds = time.perf_counter() - start
     rows_per_second = len(train_split.targets) * len(history) / seconds
     print(f"trained in {seconds:.1f}s, {rows_per_second:,.0f} rows/s")

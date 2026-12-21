@@ -1,6 +1,7 @@
 """Fully connected binary classifier."""
 import math
 import random
+from dataclasses import dataclass
 from itertools import batched, pairwise
 
 from ..autograd.ops import activate, binary_cross_entropy, linear, sigmoid
@@ -9,6 +10,17 @@ from ..autograd.tensor import Tensor
 from ..training.loop import EarlyStopping, shuffled_batches
 from ..training.optim import Adam, clip_scale
 from .init import init_linear
+
+
+@dataclass(frozen=True)
+class FitOptions:
+    """The rarely changed options of TensorMLP.fit."""
+
+    weight_decay: float = 1e-5
+    clip: float | None = 1.0     # largest global gradient norm
+    patience: int | None = None  # epochs without improvement before stopping
+    min_delta: float = 1e-6      # smallest drop in loss that counts as improvement
+    verbose: bool = False
 
 
 class TensorMLP:
@@ -70,23 +82,26 @@ class TensorMLP:
         logits = Tensor.constant([[z] for z in self.logits(X)])
         return binary_cross_entropy(logits, y).data[0][0]
 
-    def fit(self, X, y, epochs=20, learning_rate=0.01, batch_size=128, weight_decay=1e-5,
-            gradient_clip=1.0, patience=None, min_delta=1e-6, validation_data=None, verbose=False):
-        """Keep the best validation weights; return one record per epoch."""
+    def fit(self, X, y, validation_data=None, epochs=20, batch_size=128, lr=0.01, **options):
+        """Keep the best validation weights; return one record per epoch.
+
+        See FitOptions for `options`.
+        """
+        options = FitOptions(**options)
         self._check_training_data(X, y)
         X = self.prepare(X)
-        self.optimizer.weight_decay = weight_decay
-        stopper = EarlyStopping(self.optimizer, patience, min_delta)
+        self.optimizer.weight_decay = options.weight_decay
+        stopper = EarlyStopping(self.optimizer, options.patience, options.min_delta)
         rng = random.Random(self.layer_sizes[0] * 1009 + len(X) + self.optimizer.steps)
         history = []
         for epoch in range(1, epochs + 1):
             batches = shuffled_batches(len(X), batch_size, rng)
-            online_loss, clipped = self._run_epoch(X, y, batches, learning_rate, gradient_clip)
+            online_loss, clipped = self._run_epoch(X, y, batches, lr, options.clip)
             train_loss = self.mean_loss(X, y)
             val_loss = self.mean_loss(*validation_data) if validation_data else train_loss
             history.append({"epoch": epoch, "loss": train_loss, "online_loss": online_loss,
                             "val_loss": val_loss, "grad_clip_fraction": clipped})
-            if verbose:
+            if options.verbose:
                 print(f"epoch {epoch:3d} train {train_loss:.6f} val {val_loss:.6f}")
             stopper.update(val_loss)
             if stopper.should_stop:
@@ -95,15 +110,15 @@ class TensorMLP:
             stopper.restore_best()
         return history
 
-    def _run_epoch(self, X, y, batches, learning_rate, gradient_clip):
+    def _run_epoch(self, X, y, batches, lr, clip):
         """Return (mean loss, share of clipped steps)."""
         loss_sum, scales = 0.0, []
         for ids in batches:
             loss = self.loss([X[i] for i in ids], [y[i] for i in ids])
             loss.backward()
             loss_sum += loss.data[0][0] * len(ids)
-            scales.append(clip_scale(self.params, gradient_clip))
-            self.optimizer.step(learning_rate, scales[-1])
+            scales.append(clip_scale(self.params, clip))
+            self.optimizer.step(lr, scales[-1])
         return loss_sum / len(X), sum(scale < 1.0 for scale in scales) / len(scales)
 
     def _check_training_data(self, X, y):

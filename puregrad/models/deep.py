@@ -2,6 +2,7 @@
 import json
 import math
 import random
+from dataclasses import asdict, dataclass
 from typing import NamedTuple
 
 from ..autograd.matrix import argmax
@@ -21,6 +22,23 @@ from ..autograd.tensor import Param, Tensor
 from .init import init_linear
 
 
+@dataclass(frozen=True)
+class NetOptions:
+    """The rarely changed options of DeepTabularNet."""
+
+    arch: str = "resnet"      # "resnet" (residual blocks) or "mlp" (plain layers)
+    activation: str = "relu"  # "relu", "tanh" or "gelu"
+    emb_dim: int = 8          # size of each category embedding
+    block_expansion: int = 2  # hidden width of a residual block / width
+    seed: int = 42
+
+    def __post_init__(self):
+        if self.arch not in ("resnet", "mlp"):
+            raise ValueError("arch must be resnet or mlp")
+        if self.activation not in ("relu", "tanh", "gelu"):
+            raise ValueError("activation must be relu, tanh or gelu")
+
+
 class ResidualBlock(NamedTuple):
     norm: tuple     # LayerNorm (gain, shift)
     expand: tuple   # (weight, bias) into the hidden width
@@ -28,38 +46,32 @@ class ResidualBlock(NamedTuple):
 
 
 class DeepTabularNet:
-    """Predicts classes, or one number if n_classes is None.
+    """Predicts classes, or one number if n_classes is None. See NetOptions for `options`."""
 
-    arch is "resnet" (residual blocks) or "mlp" (plain layers).
-    """
-
-    def __init__(self, n_numeric, cat_cardinalities, n_classes, width=64, depth=3, emb_dim=8,
-                 activation="relu", dropout=0.1, arch="resnet", block_expansion=2, seed=42,
-                 target_scale=(0.0, 1.0)):
-        if arch not in ("resnet", "mlp"):
-            raise ValueError("arch must be resnet or mlp")
-        if activation not in ("relu", "tanh", "gelu"):
-            raise ValueError("activation must be relu, tanh or gelu")
+    def __init__(self, n_numeric, cat_cardinalities, n_classes, width=64, depth=3, dropout=0.1,
+                 target_scale=(0.0, 1.0), **options):
+        options = NetOptions(**options)
         self.config = {
             "n_numeric": n_numeric, "cat_cardinalities": list(cat_cardinalities),
-            "n_classes": n_classes, "width": width, "depth": depth, "emb_dim": emb_dim,
-            "activation": activation, "dropout": dropout, "arch": arch,
-            "block_expansion": block_expansion, "seed": seed, "target_scale": target_scale,
+            "n_classes": n_classes, "width": width, "depth": depth, "dropout": dropout,
+            "target_scale": target_scale, **asdict(options),
         }
-        self.activation = activation
+        self.arch = options.arch
+        self.activation = options.activation
         self.dropout = dropout
-        self.arch = arch
         self.is_regression = n_classes is None
         self.target_scale = target_scale
-        self.init_rng = random.Random(seed)
-        self.dropout_rng = random.Random(seed + 1)
+        self.init_rng = random.Random(options.seed)
+        self.dropout_rng = random.Random(options.seed + 1)
         self.params = []
 
-        self.embeddings = [self._embedding(f"emb{j}", size, emb_dim)
+        self.embeddings = [self._embedding(f"emb{j}", size, options.emb_dim)
                            for j, size in enumerate(cat_cardinalities)]
-        self.stem = self._linear("stem", n_numeric + emb_dim * len(cat_cardinalities), width)
-        if arch == "resnet":
-            self.blocks = [self._residual_block(f"block{i}", width, width * block_expansion, depth)
+        n_inputs = n_numeric + options.emb_dim * len(cat_cardinalities)
+        self.stem = self._linear("stem", n_inputs, width)
+        if self.arch == "resnet":
+            hidden = width * options.block_expansion
+            self.blocks = [self._residual_block(f"block{i}", width, hidden, depth)
                            for i in range(depth)]
             self.head_norm = self._layer_norm("head.ln", width)
         else:
