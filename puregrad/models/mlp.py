@@ -109,7 +109,7 @@ class TensorMLP:
     def _check_training_data(self, X, y):
         if not X or len(X) != len(y):
             raise ValueError("X and y must have the same non-zero length")
-        if not is_sparse(X) and any(len(row) != self.layer_sizes[0] for row in X):
+        if any(len(row) != self.layer_sizes[0] for row in X):
             raise ValueError("Feature count does not match the input layer")
         if not set(y) <= {0, 1}:
             raise ValueError("Targets must be 0 or 1")
