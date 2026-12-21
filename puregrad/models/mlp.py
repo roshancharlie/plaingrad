@@ -3,11 +3,11 @@ import math
 import random
 from itertools import batched, pairwise
 
-from .autograd.ops import activate, binary_cross_entropy, linear, sigmoid
-from .autograd.sparse import density, is_sparse, to_sparse
-from .autograd.tensor import Param, Tensor
-from .loop import EarlyStopping, shuffled_batches
-from .optim import Adam, clip_scale
+from ..autograd.ops import activate, binary_cross_entropy, linear, sigmoid
+from ..autograd.sparse import density, is_sparse, to_sparse
+from ..autograd.tensor import Param, Tensor
+from ..loop import EarlyStopping, shuffled_batches
+from ..optim import Adam, clip_scale
 
 
 class TensorMLP:
