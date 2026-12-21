@@ -1,4 +1,4 @@
-"""Download the UCI Adult and Covertype datasets (both CC BY 4.0) into data/."""
+"""Download the example UCI datasets (all CC BY 4.0) into data/."""
 import argparse
 import io
 import urllib.request
@@ -10,6 +10,7 @@ UCI = "https://archive.ics.uci.edu/static/public"
 DATASETS = {
     "adult": (f"{UCI}/2/adult.zip", ["adult.data", "adult.test"]),
     "covertype": (f"{UCI}/31/covertype.zip", ["covtype.data.gz"]),
+    "bike-sharing": (f"{UCI}/275/bike+sharing+dataset.zip", ["hour.csv"]),
 }
 
 

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from ..data import Split
-from ..metrics import classification_metrics
+from ..metrics import classification_metrics, regression_metrics
 from .loop import EarlyStopping, shuffled_batches
 from .optim import Adam, clip_scale, warmup_cosine
 from .parallel import BatchGradients
@@ -30,6 +30,9 @@ class TrainingConfig:
 
 def evaluate(model, data):
     numeric, categorical, targets = data
+    if model.is_regression:
+        _, std = model.target_scale
+        return regression_metrics(model.predict(numeric, categorical), targets, std)
     return classification_metrics(model.predict_proba(numeric, categorical), targets)
 
 
@@ -52,17 +55,16 @@ def train(model, train_data, val_data, config=TrainingConfig(), monitor=None, ve
             batches = shuffled_batches(n_rows, config.batch_size, rng)
             loss, clipped = _run_epoch(gradients, optimizer, batches, schedule, config.clip,
                                        monitor)
-            val = evaluate(model, val_data)
-            history.append({"epoch": epoch, "train_loss": loss, "val_loss": val["logloss"],
-                            "val_acc": val["accuracy"], "val_macro_f1": val["macro_f1"],
-                            "clip_frac": clipped,
+            scores = {f"val_{name}": score for name, score in evaluate(model, val_data).items()
+                      if isinstance(score, float)}
+            history.append({"epoch": epoch, "train_loss": loss, **scores, "clip_frac": clipped,
                             "epoch_seconds": time.perf_counter() - epoch_start,
                             "lr_end": schedule(optimizer.steps - 1)})
             if monitor:
                 monitor.on_epoch(epoch, history[-1])
             if verbose:
                 _print_epoch(history[-1])
-            stopper.update(val["logloss"])
+            stopper.update(scores["val_loss"])
             seconds = time.perf_counter() - start
             if stopper.should_stop or seconds > config.max_seconds:
                 break
@@ -84,6 +86,6 @@ def _run_epoch(gradients, optimizer, batches, schedule, clip, monitor):
 
 
 def _print_epoch(record):
-    print("epoch {epoch:2d} train {train_loss:.4f} val {val_loss:.4f} acc {val_acc:.4f} "
-          "f1 {val_macro_f1:.4f} clip {clip_frac:.2f} {epoch_seconds:.1f}s".format(**record),
-          flush=True)
+    scores = (f"{name} {value:.4f}" for name, value in record.items()
+              if name.startswith(("train_", "val_", "clip_")))
+    print(f"epoch {record['epoch']:2d}", *scores, f"{record['epoch_seconds']:.1f}s", flush=True)

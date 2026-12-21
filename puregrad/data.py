@@ -9,7 +9,7 @@ from .autograd.matrix import mean_and_std
 class Split(NamedTuple):
     numeric: list      # rows of floats, or None
     categorical: list  # columns of category indices; 0 means "unknown"
-    targets: list      # class ids
+    targets: list      # class ids or numbers
 
     def take(self, ids):
         return Split(self.numeric and [self.numeric[i] for i in ids],
@@ -32,13 +32,17 @@ class Dataset(NamedTuple):
     train: Split
     val: Split
     test: Split
-    cardinalities: list  # number of categories per categorical column
-    class_names: list
+    cardinalities: list       # number of categories per categorical column
+    class_names: list | None  # None for regression
+    target_scale: tuple       # mean and std of the numbers to predict
 
 
-def build_dataset(rows, numeric, target, class_names, categorical=lambda row: [],
+def build_dataset(rows, numeric, target, class_names=None, categorical=lambda row: [],
                   log_columns=(), seed=42, val_frac=0.1, test_frac=0.2):
-    """Split and encode a table; numeric, categorical and target each read one row."""
+    """Split and encode a table; numeric, categorical and target each read one row.
+
+    Without class_names, target is a number to predict instead of a class id.
+    """
     rows = list(rows)
     random.Random(seed).shuffle(rows)
     n_test, n_val = int(len(rows) * test_frac), int(len(rows) * val_frac)
@@ -50,16 +54,22 @@ def build_dataset(rows, numeric, target, class_names, categorical=lambda row: []
             values[j] = math.copysign(math.log1p(abs(values[j])), values[j])
         return values
 
-    scales = [mean_and_std(column) for column in zip(*map(read_numeric, train))]
+    scales = [_mean_and_scale(column) for column in zip(*map(read_numeric, train))]
     vocabularies = [{value: i for i, value in enumerate(sorted(set(column)), start=1)}
                     for column in zip(*map(categorical, train))]
 
     def encode(part):
-        return Split([[(v - mean) / (std or 1.0)
-                       for v, (mean, std) in zip(read_numeric(row), scales)] for row in part],
+        return Split([[(v - mean) / std for v, (mean, std) in zip(read_numeric(row), scales)]
+                      for row in part],
                      [[vocabulary.get(value, 0) for value in column] for vocabulary, column
                       in zip(vocabularies, zip(*map(categorical, part)))],
                      list(map(target, part)))
 
+    target_scale = _mean_and_scale(list(map(target, train))) if class_names is None else (0.0, 1.0)
     return Dataset(encode(train), encode(val), encode(test),
-                   [len(vocabulary) + 1 for vocabulary in vocabularies], class_names)
+                   [len(vocabulary) + 1 for vocabulary in vocabularies], class_names, target_scale)
+
+
+def _mean_and_scale(values):
+    mean, std = mean_and_std(values)
+    return mean, std or 1.0

@@ -58,12 +58,13 @@ def main():
     data = load(max_rows=args.max_rows, **options)
     train_split = data.train.head(args.max_train) if args.max_train else data.train
     print(f"train {len(train_split.targets):,} val {len(data.val.targets):,} "
-          f"test {len(data.test.targets):,} classes {len(data.class_names)}")
+          f"test {len(data.test.targets):,}")
 
-    net = DeepTabularNet(len(train_split.numeric[0]), data.cardinalities, len(data.class_names),
+    n_classes = len(data.class_names) if data.class_names else None
+    net = DeepTabularNet(len(train_split.numeric[0]), data.cardinalities, n_classes,
                          width=args.width, depth=args.depth, emb_dim=args.embedding,
                          activation=args.activation, dropout=args.dropout, arch=args.arch,
-                         block_expansion=args.expansion)
+                         block_expansion=args.expansion, target_scale=data.target_scale)
     print(f"{args.arch} {args.activation} width {args.width} depth {args.depth} "
           f"params {net.n_parameters():,}")
     batch = train_split.head(32)

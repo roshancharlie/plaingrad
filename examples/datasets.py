@@ -13,6 +13,9 @@ ADULT_CATEGORICAL = [1, 3, 5, 6, 7, 8, 9, 13]
 COVERTYPE_CLASSES = ["Spruce/Fir", "Lodgepole Pine", "Ponderosa Pine", "Cottonwood/Willow",
                      "Aspen", "Douglas-fir", "Krummholz"]
 
+BIKE_NUMERIC = ["temp", "atemp", "hum", "windspeed"]
+BIKE_CATEGORICAL = ["season", "yr", "mnth", "hr", "holiday", "weekday", "workingday", "weathersit"]
+
 
 def load_adult(path="data/adult.data", max_rows=None):
     with open(path, newline="", encoding="utf-8") as file:
@@ -36,6 +39,16 @@ def load_covertype(path="data/covtype.data.gz", max_rows=None):
                          categorical=lambda row: row[1:3],
                          target=lambda row: row[3],
                          class_names=COVERTYPE_CLASSES)
+
+
+def load_bike_sharing(path="data/hour.csv", max_rows=None):
+    """Predict hourly rentals. Skips `casual` and `registered`, which add up to the answer."""
+    with open(path, newline="", encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    return build_dataset(_sample(rows, max_rows),
+                         numeric=lambda row: [float(row[name]) for name in BIKE_NUMERIC],
+                         categorical=lambda row: [int(row[name]) for name in BIKE_CATEGORICAL],
+                         target=lambda row: float(row["cnt"]))
 
 
 def load_synthetic(n_rows, seed=2026):
@@ -72,4 +85,4 @@ def _parse_covertype(line):
     return values[:10], values[10:14].index(1), values[14:54].index(1), values[54] - 1
 
 
-LOADERS = {"adult": load_adult, "covertype": load_covertype}
+LOADERS = {"adult": load_adult, "covertype": load_covertype, "bike-sharing": load_bike_sharing}
