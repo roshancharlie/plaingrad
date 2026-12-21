@@ -6,7 +6,6 @@ from itertools import product
 from pathlib import Path
 
 from puregrad import DeepTabularNet, Split, TrainingConfig, gradient_check, train
-from puregrad.autograd.ops import softmax_cross_entropy
 from tests.test_engine import max_difference
 
 RESULTS = Path(__file__).resolve().parent.parent / "results"
@@ -37,8 +36,7 @@ class GradientTest(unittest.TestCase):
 
         def loss():
             net.dropout_rng.seed(99)  # same dropout mask on every call
-            logits = net.forward(self.data.numeric, self.data.categorical, train=True)
-            return softmax_cross_entropy(logits, self.data.targets, class_weights)
+            return net.loss(self.data, class_weights, train=True)
 
         self.assertLess(gradient_check(net.params, loss, samples=400)["max_abs_error"], 1e-6)
 

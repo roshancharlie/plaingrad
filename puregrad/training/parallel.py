@@ -6,14 +6,12 @@ from contextlib import suppress
 from itertools import batched
 
 from ..autograd.matrix import dot
-from ..autograd.ops import softmax_cross_entropy
 
 
 def _slice_gradients(model, data, ids, class_weights):
     """Fill the model's gradients; return (mean loss, total weight)."""
     batch = data.take(ids)
-    logits = model.forward(batch.numeric, batch.categorical, train=True)
-    loss = softmax_cross_entropy(logits, batch.targets, class_weights)
+    loss = model.loss(batch, class_weights, train=True)
     loss.backward()
     weight = sum(class_weights[t] for t in batch.targets) if class_weights else float(len(ids))
     return loss.data[0][0], weight
