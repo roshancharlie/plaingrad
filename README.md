@@ -1,78 +1,94 @@
-# Pure-Python deep tabular networks (v3)
+# puregrad
 
-Standard-library Python only: no NumPy, PyTorch or TensorFlow anywhere in the model, training or data loading.
+Deep learning for tables, written with only Python's standard library. No NumPy, no PyTorch: the autodiff engine, layers, optimizer, data handling and multi-process training are all plain Python.
 
-## What's new in v3
+It is small enough to read, and it works at real scale. A 36,471-parameter residual network reaches **91.08% test accuracy on UCI Covertype** (581,012 rows, 7 classes), where always guessing the most common class gets 48.8%.
 
-| File | Purpose |
-|---|---|
-| `pure_python_deep_nn.py` | New layers + training on top of the v2 Tensor engine |
-| `tabular_data.py` | Adult and Covertype loaders (categoricals → embedding indices) |
-| `run_deep.py` | Command-line training / evaluation |
-| `compare.sh` | The 3-architecture comparison |
-| `export_dashboard_data.py` | Turns weight-monitor logs into dashboard data |
-| `test_deep_nn.py` | Finite-difference checks of every new op, dropout, class weights, save/load, 1-vs-2-core equivalence |
+## Why residual blocks
 
-v2 files (`pure_python_tensor_autodiff_nn.py`, benchmarks, `test_autodiff.py`) are unchanged.
+Three networks, trained the same way on 100,000 Covertype rows for 6 epochs:
 
-### New building blocks
-- **Softmax cross-entropy** for multiclass, optional class weights.
-- **Residual blocks** (pre-norm): `x + W2 · dropout(act(W1 · LayerNorm(x)))`.
-- **LayerNorm** with learnable gain γ and shift β.
-- **Embeddings** for categorical columns (replaces one-hot), sparse scatter-add gradients.
-- **Dropout** (inverted, training only).
-- **GELU** activation (tanh approximation), alongside ReLU and tanh.
-- **AdamW**: weight decay decoupled from the adaptive step and never applied to biases or LayerNorm.
-- **Warmup + cosine** learning-rate schedule, global-norm gradient clipping.
-- **Activation-aware init**: He for ReLU/GELU, Xavier for tanh; residual output layers scaled by 1/√(2·depth).
-- **Multi-core data-parallel training** with `multiprocessing` (fork): each batch is split across processes and gradients are combined exactly (1 vs 2 cores: identical weights to 1e-16).
-- **WeightMonitor**: per tensor and per epoch — mean, std, L2 norm, max |value|, share near zero, histogram, average gradient norm, update-to-weight ratio, per-unit weight norms; per layer — activation spread, dead ReLU units, zero outputs, tanh saturation.
-- `save()` / `load()` to JSON.
+| Network | Parameters | Validation loss | Validation accuracy | Clipped steps, last epoch |
+|---|---|---|---|---|
+| Shallow tanh MLP | 6,711 | 0.536 | 76.98% | 0% |
+| Deep ReLU MLP, 4 layers | 19,191 | 0.414 | 82.71% | 64.7% |
+| Residual net, 4 blocks | 36,471 | 0.376 | 84.29% | 4.9% |
 
-### What was missing in how weights and biases were handled (and is fixed)
-1. **Coupled L2 decay**: v2 added decay into the gradient before Adam, so Adam's scaling weakened it unevenly. Now AdamW.
-2. **Xavier init for ReLU**: too small for ReLU nets; now He for ReLU/GELU.
-3. **Zero biases + plain ReLU**: the gradient check found rows where every unit of a layer is off, so the next layer receives exactly its bias (0) and sits on ReLU's corner. LayerNorm + residual connections avoid it.
-4. **No normalization**: in a 4-layer plain MLP the activation spread grew 4× from layer 1 to layer 4 and gradients were clipped on ~65% of steps. LayerNorm fixes this.
-5. **No visibility**: the WeightMonitor and dashboard now show what every weight and bias tensor does over training.
+In the plain deep network, activations spread 3.4 times wider from layer 1 to layer 4, and 9.4% of the last layer's units died. The residual network had no dead units. [docs/results.md](docs/results.md) covers what the weights and biases did during training.
 
-## Speed
-Pure Python's ceiling is ~7 ns per multiply-add (`math.sumprod`). The 36k-parameter residual net trains at ~1,000 rows/s on 2 cores; one full Covertype epoch (406,709 rows) takes ~6.5 minutes.
+## Install
 
-## Reproduce
+Python 3.12 or newer. From a clone of this repository:
+
 ```bash
-python test_deep_nn.py
-# Covertype: download covtype.data from https://huggingface.co/datasets/mstz/covertype (original UCI file)
-python run_deep.py --dataset covertype --path data/covtype.data --arch resnet --depth 4 --width 64 \
-    --expansion 1 --dropout 0.05 --epochs 7 --workers 2 --monitor runs/final_resnet.json \
-    --save runs/final_resnet_model.json --test
-bash compare.sh data/covtype.data          # 3-architecture comparison on a 100k subset
-python run_deep.py --dataset adult --path data/adult.data --epochs 10 --workers 2
+pip install -e .
 ```
 
-## Results on UCI Covertype (581,012 rows, 7 classes)
+## Use it on your own table
 
-Split (fixed seed): 406,709 train / 58,101 validation / 116,202 test.
+Tell `build_dataset` how to read one row. It shuffles, splits, scales the numbers and indexes the categories, using training rows only.
 
-**Architecture comparison** (100k-row training subset, 6 epochs, same optimizer and schedule, validation set):
+```python
+import random
+from puregrad import DeepTabularNet, build_dataset, evaluate, train
 
-| Network | Params | Val loss | Val accuracy | Steps clipped (last epoch) |
-|---|---|---|---|---|
-| Shallow tanh MLP, 1 hidden layer (v2 style) | 6,711 | 0.536 | 76.98% | 0% |
-| Deep ReLU MLP, 4 layers, no skips | 19,191 | 0.414 | 82.71% | 64.7% |
-| Residual net, 4 blocks + LayerNorm + embeddings | 36,471 | 0.376 | 84.29% | 4.9% |
+rng = random.Random(0)
+rows = [(rng.gauss(0, 1), rng.choice(["red", "blue"])) for _ in range(2000)]
 
-**Final model** (residual net, full training set, 7 epochs, 44 min on 2 CPU cores):
+data = build_dataset(
+    rows,
+    numeric=lambda row: [row[0]],
+    categorical=lambda row: [row[1]],
+    target=lambda row: int(row[0] > 0 and row[1] == "red"),
+    class_names=["no", "yes"],
+)
+net = DeepTabularNet(n_numeric=1, cat_cardinalities=data.cardinalities, n_classes=2,
+                     width=16, depth=2)
+train(net, data.train, data.val, epochs=5)
+print(evaluate(net, data.test)["accuracy"])
+```
 
-- Test accuracy **91.08%** (always predicting the most common class: 48.8%)
-- Test macro F1 0.861, test log loss 0.223
-- Test F1 by class: Lodgepole Pine 0.925, Krummholz 0.918, Spruce/Fir 0.907, Ponderosa Pine 0.906, Douglas-fir 0.818, Cottonwood/Willow 0.805, Aspen 0.747
-- Validation loss was still falling at epoch 7, so more epochs would likely help. For reference, tuned tree ensembles reach ~95–97% on this dataset.
+On Windows and macOS, put training code under `if __name__ == "__main__":` when you use `workers=2` or more.
 
-**What the weight monitor showed**
-- Plain deep MLP: activation spread grew from 0.71 (layer 1) to 2.39 (layer 4); 9.4% of layer-4 units were dead. Residual net: spread stays between 0.5 and 1.05, 0 dead units.
-- Biases act as ReLU thresholds: block 1's first-layer bias drifted from −0.098 (epoch 1) to −0.207 (epoch 7), and the share of its outputs switched off rose from 61.1% to 72.6%.
-- The output LayerNorm gain grew from 1.0 to 1.50, sharpening predictions. Gradient clipping rose from 2.8% of steps (epoch 3) to 22.8% (epoch 7) while validation loss kept falling.
-- Update-to-weight ratio: ~2.4e-3 per step in epoch 1, ~1.5e-4 by epoch 7 as the learning rate decayed (healthy range ≈ 1e-3).
+## What's inside
 
-`runs/` holds the trained model (`final_resnet_model.json`, load with `DeepTabularNet.load`), every monitor log and the training logs. `dashboard/` holds the dashboard page and its data files.
+| File | Contents |
+|---|---|
+| `tensor.py` | `Tensor` and the backward pass, one graph node per batch operation |
+| `ops.py` | Linear, LayerNorm, embeddings, dropout, activations and losses, each with its gradient |
+| `matrix.py`, `sparse.py` | Row-list math built on `math.sumprod`; kernels that skip zeros |
+| `deep.py`, `mlp.py` | `DeepTabularNet` (multiclass) and `TensorMLP` (binary) |
+| `optim.py`, `loop.py` | Adam and AdamW, warmup + cosine schedule, clipping, early stopping |
+| `training.py`, `parallel.py` | Training loop; each batch split across processes |
+| `monitor.py` | Per-epoch statistics for weights, gradients and activations |
+| `data.py`, `metrics.py`, `gradcheck.py` | Table encoding, metrics, finite-difference checks |
+
+## Examples
+
+Run these from the repository root. Dataset-specific code lives in `examples/`, not in the library.
+
+```bash
+python -m examples.download_data                  # Adult and Covertype, about 15 MB
+python -m examples.train_deep --dataset adult --workers 2 --test
+python -m examples.tune_adult                     # grid search of TensorMLP
+python -m benchmarks.benchmark_mlp                # speed on synthetic data
+bash examples/compare.sh                          # the table above
+
+# The 91.08% model: 44 minutes on 2 cores
+python -m examples.train_deep --dataset covertype --depth 4 --expansion 1 --dropout 0.05 \
+    --epochs 7 --workers 2 --test --save runs/model.json --monitor runs/monitor.json
+```
+
+The trained model is in `results/`; load it with `DeepTabularNet.load("results/final_resnet_model.json")`.
+
+## Tests
+
+```bash
+python -m unittest
+```
+
+The tests compare every operation's gradient with finite differences, `TensorMLP` with the project's first engine, sparse kernels with dense ones, and 1 worker with 2 and 3.
+
+## License
+
+MIT. The datasets are not included; see [docs/results.md](docs/results.md#data) for their credits.
