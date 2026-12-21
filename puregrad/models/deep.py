@@ -16,6 +16,7 @@ from ..autograd.ops import (
     softmax_cross_entropy,
 )
 from ..autograd.tensor import Param, Tensor
+from .init import init_linear
 
 
 class ResidualBlock(NamedTuple):
@@ -74,10 +75,9 @@ class DeepTabularNet:
     def _linear(self, name, fan_in, fan_out, scale=1.0):
         fan = fan_in + fan_out if self.activation == "tanh" else fan_in  # Xavier or He
         limit = scale * math.sqrt(6.0 / fan)
-        weight = [[self.init_rng.uniform(-limit, limit) for _ in range(fan_out)]
-                  for _ in range(fan_in)]
-        return (self._param(f"{name}.weight", "weight", weight),
-                self._param(f"{name}.bias", "bias", [[0.0] * fan_out]))
+        weight, bias = init_linear(name, self.init_rng, fan_in, fan_out, limit)
+        self.params += [weight, bias]
+        return weight.tensor, bias.tensor
 
     def _residual_block(self, name, width, hidden, depth):
         # Small fc2: blocks start near identity.

@@ -5,9 +5,10 @@ from itertools import batched, pairwise
 
 from ..autograd.ops import activate, binary_cross_entropy, linear, sigmoid
 from ..autograd.sparse import density, is_sparse, to_sparse
-from ..autograd.tensor import Param, Tensor
+from ..autograd.tensor import Tensor
 from ..training.loop import EarlyStopping, shuffled_batches
 from ..training.optim import Adam, clip_scale
+from .init import init_linear
 
 
 class TensorMLP:
@@ -32,9 +33,7 @@ class TensorMLP:
         layers = []
         for i, (fan_in, fan_out) in enumerate(pairwise(self.layer_sizes)):
             limit = math.sqrt(6.0 / (fan_in + fan_out))  # Xavier
-            weight = [[rng.uniform(-limit, limit) for _ in range(fan_out)] for _ in range(fan_in)]
-            layers.append((Param(f"layer{i}.weight", "weight", Tensor(weight)),
-                           Param(f"layer{i}.bias", "bias", Tensor([[0.0] * fan_out]))))
+            layers.append(init_linear(f"layer{i}", rng, fan_in, fan_out, limit))
         return layers
 
     def prepare(self, X):
