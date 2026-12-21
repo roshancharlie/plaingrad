@@ -6,9 +6,9 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from functools import partial
 
-from .data import Split
+from ..data import Split
+from ..metrics import classification_metrics
 from .loop import EarlyStopping, shuffled_batches
-from .metrics import classification_metrics
 from .optim import Adam, clip_scale, warmup_cosine
 from .parallel import BatchGradients
 
