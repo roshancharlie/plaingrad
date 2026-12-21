@@ -2,7 +2,7 @@
 
 Deep learning for tables, written with only Python's standard library. It predicts classes or numbers. No NumPy, no PyTorch: the autodiff engine, layers, optimizer, data handling and multi-process training are all plain Python.
 
-It is small enough to read, and it works at real scale. A 36,471-parameter residual network reaches **91.08% test accuracy on UCI Covertype** (581,012 rows, 7 classes), where always guessing the most common class gets 48.8%. It also predicts hourly bike rentals to within 26 bikes on average ([results](#results)).
+It is small enough to read, and it works at real scale. A 36,471-parameter residual network reaches **91.08% test accuracy on UCI Covertype** (581,012 rows, 7 classes), where always guessing the most common class gets 48.8%. It also predicts hourly bike rentals to within 25 bikes on average ([results](#results)).
 
 ## Why residual blocks
 
@@ -23,10 +23,11 @@ Test scores on rows the models never trained on:
 | Dataset | Model | Score | Simple baseline |
 |---|---|---|---|
 | Covertype, 581,012 rows, 7 classes | 4 blocks, 36,471 parameters, 7 epochs | 91.08% accuracy, macro F1 0.861, log loss 0.223 | 48.8% (most common class) |
-| Bike Sharing, 17,379 hours, predicting a number | 3 blocks, 15,585 parameters, 20 epochs | RMSE 42.5, MAE 25.6, R² 0.945 | RMSE 180.4 (the average) |
+| Bike Sharing, 17,379 hours, predicting a number | 3 blocks, 15,585 parameters, 20 epochs | RMSE 41.1, MAE 24.9, R² 0.948 | RMSE 180.4 (the average) |
 
-- The Covertype runs, including the comparison above, used Adam's `beta2` at 0.999. The default is now 0.95, so training again will give slightly different numbers.
+- The Covertype runs, including the comparison above, used Adam's `beta2` at 0.999 and a learning rate of 0.002. The defaults are now 0.95 and 0.005, so training again will give different numbers.
 - `beta2` 0.95, suggested by [RealMLP](https://arxiv.org/abs/2407.04491), lowered Bike Sharing test RMSE on all three seeds tried, from 42.5 to 42.0 on average. `TensorMLP` keeps 0.999.
+- Raising the learning rate from 0.002 to 0.005 lowered it again on three seeds, from 41.8 to 40.1 on average. In shorter runs on 30,000 Covertype rows, accuracy rose from 75.4% to 76.6%; on Adult it stayed at 85%.
 - Bike Sharing leaves out the columns `casual` and `registered`, because they add up to the answer. Its rows are split at random, so the model fills in missing hours; forecasting future ones would be harder.
 
 ## Design choices

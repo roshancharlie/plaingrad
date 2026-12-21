@@ -26,7 +26,7 @@ def parse_args():
 
     option("--epochs", type=int, default=10)
     option("--batch-size", type=int, default=256)
-    option("--lr", type=float, default=2e-3)
+    option("--lr", type=float, default=5e-3)
     option("--weight-decay", type=float, default=1e-4)
     option("--patience", type=int, help="stop after this many epochs without improvement")
     option("--max-seconds", type=float, default=math.inf,

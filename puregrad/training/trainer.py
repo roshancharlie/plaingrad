@@ -37,7 +37,7 @@ def evaluate(model, data):
     return classification_metrics(model.predict_proba(numeric, categorical), targets)
 
 
-def train(model, train_data, val_data, epochs=10, batch_size=256, lr=2e-3, workers=1, **options):
+def train(model, train_data, val_data, epochs=10, batch_size=256, lr=5e-3, workers=1, **options):
     """Keep the best validation weights; return one record per epoch.
 
     workers is the number of processes sharing each batch. See TrainOptions for `options`.
