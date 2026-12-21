@@ -5,7 +5,7 @@ from collections import defaultdict
 from contextlib import contextmanager
 from statistics import fmean
 
-from .autograd.matrix import dot, flatten, l2_norm, mean_and_std
+from ..autograd.matrix import dot, flatten, l2_norm, mean_and_std
 
 
 def histogram(values, bins=30):

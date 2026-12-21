@@ -4,8 +4,8 @@ from .autograd.tensor import Tensor
 from .data import Dataset, Split, build_dataset
 from .models.deep import DeepTabularNet
 from .models.mlp import TensorMLP
-from .monitor import WeightMonitor
-from .training import TrainingConfig, evaluate, train
+from .training.monitor import WeightMonitor
+from .training.trainer import TrainingConfig, evaluate, train
 
 __all__ = ["Dataset", "DeepTabularNet", "Split", "Tensor", "TensorMLP", "TrainingConfig",
            "WeightMonitor", "build_dataset", "evaluate", "gradient_check", "train"]
