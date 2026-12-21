@@ -5,8 +5,8 @@ import random
 from contextlib import suppress
 from itertools import batched
 
-from .matrix import dot
-from .ops import softmax_cross_entropy
+from .autograd.matrix import dot
+from .autograd.ops import softmax_cross_entropy
 
 
 def _slice_gradients(model, data, ids, class_weights):

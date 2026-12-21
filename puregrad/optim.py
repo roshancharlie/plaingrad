@@ -1,7 +1,7 @@
 """Adam optimizer, learning-rate schedule and gradient clipping."""
 import math
 
-from .matrix import l2_norm, zeros
+from .autograd.matrix import l2_norm, zeros
 
 
 class Adam:

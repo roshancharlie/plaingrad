@@ -4,8 +4,8 @@ import math
 import random
 from typing import NamedTuple
 
-from .ops import activate, add, concat, dropout, embedding, layer_norm, linear, softmax
-from .tensor import Param, Tensor
+from .autograd.ops import activate, add, concat, dropout, embedding, layer_norm, linear, softmax
+from .autograd.tensor import Param, Tensor
 
 
 class ResidualBlock(NamedTuple):

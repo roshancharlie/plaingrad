@@ -4,7 +4,7 @@ import unittest
 from itertools import product
 
 from puregrad import TensorMLP, gradient_check
-from puregrad.matrix import flatten
+from puregrad.autograd.matrix import flatten
 from tests import reference_v1
 
 ACTIVATIONS = ("tanh", "relu", "leaky_relu")

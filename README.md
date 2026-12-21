@@ -54,14 +54,14 @@ On Windows, put training code under `if __name__ == "__main__":` when you use `T
 
 | File | Contents |
 |---|---|
-| `tensor.py` | `Tensor` and the backward pass, one graph node per batch operation |
-| `ops.py` | Linear, LayerNorm, embeddings, dropout, activations and losses, each with its gradient |
-| `matrix.py`, `sparse.py` | Row-list math built on `math.sumprod`; kernels that skip zeros |
+| `autograd/tensor.py` | `Tensor` and the backward pass, one graph node per batch operation |
+| `autograd/ops.py` | Linear, LayerNorm, embeddings, dropout, activations and losses, each with its gradient |
+| `autograd/matrix.py`, `autograd/sparse.py` | Row-list math built on `math.sumprod`; kernels that skip zeros |
 | `deep.py`, `mlp.py` | `DeepTabularNet` (multiclass) and `TensorMLP` (binary) |
 | `optim.py`, `loop.py` | Adam and AdamW, warmup + cosine schedule, clipping, early stopping |
 | `training.py`, `parallel.py` | Training loop; each batch split across processes |
 | `monitor.py` | Per-epoch statistics for weights, gradients and activations |
-| `data.py`, `metrics.py`, `gradcheck.py` | Table encoding, metrics, finite-difference checks |
+| `data.py`, `metrics.py`, `autograd/gradcheck.py` | Table encoding, metrics, finite-difference checks |
 
 ## Examples
 
