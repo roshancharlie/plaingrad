@@ -140,6 +140,7 @@ python -m examples.download_data                  # Adult, Covertype and Bike Sh
 python -m examples.train_deep --dataset adult --workers 2 --test
 python -m examples.train_deep --dataset bike-sharing --width 32 --batch-size 128 --epochs 20 --test
 python -m examples.train_deep --help              # every setting, plus --save and --monitor
+python -m examples.distill --dataset adult        # small student taught by 4 averaged teachers
 python -m examples.tune_adult                     # grid search of TensorMLP
 python -m benchmarks.benchmark_mlp                # speed on synthetic data
 ```
