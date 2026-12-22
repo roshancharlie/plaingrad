@@ -152,26 +152,6 @@ python -m examples.tune_adult                     # grid search of TensorMLP
 python -m benchmarks.benchmark_mlp                # speed on synthetic data
 ```
 
-## What's inside
-
-Start with the function in the middle column; the file has the rest.
-
-| File | Start with | Contents |
-|---|---|---|
-| `data.py` | `build_dataset(rows, numeric, target, class_names)` | Split, scale and encode a table |
-| `models/deep.py` | `DeepTabularNet(n_numeric, cat_cardinalities, n_classes)` | Residual, plain or linear network for classes or numbers |
-| `models/mlp.py` | `TensorMLP(...).fit(...)` | Smaller two-class network with its own fit loop |
-| `training/trainer.py` | `train(net, data.train, data.val)`, `evaluate(net, data.test)` | Training loop, early stopping, checkpoints |
-| `training/parallel.py` | `train(..., workers=4)` | Each batch split across processes |
-| `training/cpu.py` | `train(..., fast_cores=True)` | Keep Windows training on the fast cores |
-| `training/optim.py`, `training/loop.py` | `Adam(params).step(lr)`, `warmup_cosine(step, total, lr, warmup)` | AdamW, schedule, clipping, early stopping |
-| `training/monitor.py` | `WeightMonitor(net, rows)` | Per-epoch statistics for weights, gradients and activations |
-| `metrics.py` | `classification_metrics(probs, targets)` | Accuracy, loss, macro F1; RMSE, MAE, R² for numbers |
-| `autograd/tensor.py` | `Tensor(rows)`, `loss.backward()` | One graph node per batch operation |
-| `autograd/ops.py` | `linear(x, w, b)`, `mean_squared_error(pred, y)` | Layers, activations and losses, each with its gradient |
-| `autograd/matrix.py`, `autograd/sparse.py` | used by `ops.py` | Row-list math on `math.sumprod`; kernels that skip zeros |
-| `autograd/gradcheck.py` | `gradient_check(params, loss_fn)` | Compare gradients with finite differences |
-
 ## Tests
 
 ```bash
