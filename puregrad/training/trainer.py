@@ -1,5 +1,6 @@
 """Training loop for DeepTabularNet."""
 import math
+import os
 import random
 import time
 from contextlib import nullcontext
@@ -24,6 +25,7 @@ class TrainOptions:
     patience: int | None = None    # epochs without improvement before stopping
     max_seconds: float = math.inf  # stop after the epoch that passes this
     class_weights: list | None = None
+    checkpoint: str | os.PathLike | None = None  # model saved here whenever validation improves
     monitor: WeightMonitor | None = None
     verbose: bool = True
     seed: int = 0
@@ -68,7 +70,8 @@ def train(model, train_data, val_data, epochs=10, batch_size=256, lr=5e-3, worke
                 options.monitor.on_epoch(epoch, history[-1])
             if options.verbose:
                 _print_epoch(history[-1])
-            stopper.update(scores["val_loss"])
+            if stopper.update(scores["val_loss"]) and options.checkpoint:
+                model.save(options.checkpoint)
             seconds = time.perf_counter() - start
             if stopper.should_stop or seconds > options.max_seconds:
                 break

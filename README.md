@@ -107,6 +107,8 @@ net.save("model.json")
 net = DeepTabularNet.load("model.json")
 ```
 
+To save during training as well, pass `checkpoint="best.json"` to `train` (`--checkpoint` in `examples/train_deep.py`). The model is written each time the validation loss improves, so a crash or Ctrl+C still leaves the best epoch so far on disk. Saving goes through a temporary file that then replaces the old one, so a crash while writing never leaves a half-written file.
+
 The file is JSON and holds the network's settings and weights. It does not hold the scaling and category indexes from `build_dataset`; to predict on new rows, build them with the same `build_dataset` call, on the same rows and seed.
 
 ## Check and watch training

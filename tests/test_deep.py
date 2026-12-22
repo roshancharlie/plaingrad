@@ -74,6 +74,20 @@ class SavingTest(unittest.TestCase):
         self.assertEqual(net.predict_proba(None, categorical),
                          loaded.predict_proba(None, categorical))
 
+    def test_checkpoint_holds_the_best_weights(self):
+        net = small_net()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "best.json"
+            history = train(net, random_split(48), random_split(16, seed=1), epochs=6,
+                            batch_size=16, lr=0.02, checkpoint=path, verbose=False)
+            loaded = DeepTabularNet.load(path)
+            self.assertEqual([path], list(Path(folder).iterdir()))  # no temp file left
+        val_losses = [record["val_loss"] for record in history]
+        self.assertNotEqual(min(val_losses), val_losses[-1])  # else every-epoch saving passes too
+        # train() ends on the best weights, the same ones the last checkpoint saved
+        self.assertEqual([p.tensor.data for p in net.params],
+                         [p.tensor.data for p in loaded.params])
+
 
 class ParallelTrainingTest(unittest.TestCase):
     def test_worker_count_does_not_change_the_weights(self):

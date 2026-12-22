@@ -1,6 +1,7 @@
 """Deep tabular classifier with embeddings and residual blocks."""
 import json
 import math
+import os
 import random
 from dataclasses import asdict, dataclass
 from typing import NamedTuple
@@ -173,8 +174,11 @@ class DeepTabularNet:
         return {"config": self.config, "params": {p.name: p.tensor.data for p in self.params}}
 
     def save(self, path):
-        with open(path, "w") as file:
+        # Write beside the target, then swap: a crash mid-write leaves the old file whole.
+        temp = f"{path}.tmp"
+        with open(temp, "w") as file:
             json.dump(self.state_dict(), file)
+        os.replace(temp, path)
 
     @classmethod
     def load(cls, path):

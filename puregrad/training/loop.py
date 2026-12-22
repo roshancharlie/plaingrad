@@ -20,12 +20,14 @@ class EarlyStopping:
         self.epochs_without_gain = 0
 
     def update(self, loss):
+        """Return True if this loss is the new best."""
         if loss < self.best_loss - self.min_delta:
             self.best_loss = loss
             self.best = self.optimizer.snapshot()
             self.epochs_without_gain = 0
-        else:
-            self.epochs_without_gain += 1
+            return True
+        self.epochs_without_gain += 1
+        return False
 
     @property
     def should_stop(self):

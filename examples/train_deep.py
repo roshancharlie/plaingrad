@@ -35,6 +35,7 @@ def parse_args():
 
     option("--monitor", help="write weight and activation statistics to this JSON file")
     option("--save", help="write the trained model to this JSON file")
+    option("--checkpoint", help="write the model to this JSON file whenever validation improves")
     option("--test", action="store_true", help="also evaluate on the test split")
     return parser.parse_args()
 
@@ -68,7 +69,8 @@ def main():
     start = time.perf_counter()
     history = train(net, train_split, data.val, epochs=args.epochs, batch_size=args.batch_size,
                     lr=args.lr, workers=args.workers, weight_decay=args.weight_decay,
-                    patience=args.patience, max_seconds=args.max_seconds, monitor=monitor)
+                    patience=args.patience, max_seconds=args.max_seconds, monitor=monitor,
+                    checkpoint=args.checkpoint)
     seconds = time.perf_counter() - start
     rows_per_second = len(train_split.targets) * len(history) / seconds
     print(f"trained in {seconds:.1f}s, {rows_per_second:,.0f} rows/s")
