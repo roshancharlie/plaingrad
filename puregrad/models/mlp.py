@@ -97,7 +97,8 @@ class TensorMLP:
         for epoch in range(1, epochs + 1):
             batches = shuffled_batches(len(X), batch_size, rng)
             online_loss, clipped = self._run_epoch(X, y, batches, lr, options.clip)
-            train_loss = self.mean_loss(X, y)
+            # a full pass over X only when it decides early stopping; otherwise the epoch's own loss
+            train_loss = online_loss if validation_data else self.mean_loss(X, y)
             val_loss = self.mean_loss(*validation_data) if validation_data else train_loss
             history.append({"epoch": epoch, "loss": train_loss, "online_loss": online_loss,
                             "val_loss": val_loss, "grad_clip_fraction": clipped})
