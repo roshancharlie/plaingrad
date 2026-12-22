@@ -2,8 +2,10 @@
 import math
 import multiprocessing
 import random
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from itertools import batched
+from operator import methodcaller
 
 from ..autograd.matrix import dot
 from .cpu import use_fast_cores
@@ -44,15 +46,22 @@ class BatchGradients:
         methods = multiprocessing.get_all_start_methods()
         # fork shares the dataset; Windows only has spawn.
         context = multiprocessing.get_context("fork" if "fork" in methods else "spawn")
-        for i in range(1, self.workers):
-            connection, child = context.Pipe()
-            process = context.Process(
-                target=_worker, daemon=True,
-                args=(child, self.model, self.data, self.class_weights, self.seed + 1000 * i))
-            process.start()
+        pipes = [context.Pipe() for _ in range(1, self.workers)]
+        self.connections = [connection for connection, _ in pipes]
+        self.processes = [
+            context.Process(target=_worker, daemon=True,
+                            args=(child, self.model, self.data, self.class_weights,
+                                  self.seed + 1000 * i))
+            for i, (_, child) in enumerate(pipes, 1)]
+        if context.get_start_method() == "fork":
+            for process in self.processes:  # forking while other threads run is unsafe
+                process.start()
+        else:
+            # spawn's start() waits until its child has booted and read the model and data.
+            with ThreadPoolExecutor(max(len(self.processes), 1)) as pool:
+                list(pool.map(methodcaller("start"), self.processes))
+        for _, child in pipes:
             child.close()
-            self.connections.append(connection)
-            self.processes.append(process)
         return self
 
     def __exit__(self, *_):
