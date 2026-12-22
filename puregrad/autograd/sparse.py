@@ -1,4 +1,5 @@
 """Exact kernels that skip zero inputs, e.g. in one-hot encoded tables."""
+from itertools import compress
 from typing import NamedTuple
 
 from .matrix import dot
@@ -14,11 +15,9 @@ def is_sparse(rows):
 
 
 def to_sparse(rows):
-    sparse = []
-    for row in rows:
-        indices = tuple(i for i, value in enumerate(row) if value)
-        sparse.append(SparseRow(indices, tuple(row[i] for i in indices)))
-    return sparse
+    # compress() keeps the entries whose row value is non-zero, looping in C.
+    return [SparseRow(tuple(compress(range(len(row)), row)), tuple(compress(row, row)))
+            for row in rows]
 
 
 def density(rows, sample=2000):
