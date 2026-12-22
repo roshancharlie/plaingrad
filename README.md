@@ -35,7 +35,7 @@ Each operation in [ops.py](puregrad/autograd/ops.py) is one node for the whole b
 
 ## Train on your own table
 
-Tell `build_dataset` how to read one row. It shuffles, splits into train, validation and test, scales the numbers and indexes the categories, fitting everything on training rows only.
+Tell `build_dataset` how to read one row. It shuffles, splits into train, validation and test (for classes, each class keeps its share in all three), scales the numbers and indexes the categories, fitting everything on training rows only.
 
 ```python
 import random
@@ -71,6 +71,13 @@ train(net, data.train, data.val, epochs=30, patience=5, class_weights=[1.0, 2.0]
 ```
 
 A misspelled option raises `TypeError` instead of being ignored.
+
+`arch="linear"` is logistic regression (linear regression with `n_classes=None`), a quick baseline to check a deep net is worth it. It has one layer, so it needs a higher learning rate:
+
+```python
+baseline = DeepTabularNet(n_numeric=1, cat_cardinalities=data.cardinalities, n_classes=2, arch="linear")
+train(baseline, data.train, data.val, epochs=30, lr=0.05)
+```
 
 ### What `train` keeps
 
@@ -147,16 +154,23 @@ python -m benchmarks.benchmark_mlp                # speed on synthetic data
 
 ## What's inside
 
-| File | Contents |
-|---|---|
-| `autograd/tensor.py` | `Tensor` and the backward pass, one graph node per batch operation |
-| `autograd/ops.py` | Linear, LayerNorm, embeddings, dropout, activations and losses, each with its gradient |
-| `autograd/matrix.py`, `autograd/sparse.py` | Row-list math built on `math.sumprod`; kernels that skip zeros |
-| `models/deep.py`, `models/mlp.py` | `DeepTabularNet` (classes or numbers; `arch="linear"` is logistic regression) and `TensorMLP` (two classes) |
-| `training/optim.py`, `training/loop.py` | Adam and AdamW, warmup + cosine schedule, clipping, early stopping |
-| `training/trainer.py`, `training/parallel.py` | Training loop; each batch split across processes |
-| `training/monitor.py` | Per-epoch statistics for weights, gradients and activations |
-| `data.py`, `metrics.py`, `autograd/gradcheck.py` | Table encoding, metrics, finite-difference checks |
+Start with the function in the middle column; the file has the rest.
+
+| File | Start with | Contents |
+|---|---|---|
+| `data.py` | `build_dataset(rows, numeric, target, class_names)` | Split, scale and encode a table |
+| `models/deep.py` | `DeepTabularNet(n_numeric, cat_cardinalities, n_classes)` | Residual, plain or linear network for classes or numbers |
+| `models/mlp.py` | `TensorMLP(...).fit(...)` | Smaller two-class network with its own fit loop |
+| `training/trainer.py` | `train(net, data.train, data.val)`, `evaluate(net, data.test)` | Training loop, early stopping, checkpoints |
+| `training/parallel.py` | `train(..., workers=4)` | Each batch split across processes |
+| `training/cpu.py` | `train(..., fast_cores=True)` | Keep Windows training on the fast cores |
+| `training/optim.py`, `training/loop.py` | `Adam(params).step(lr)`, `warmup_cosine(step, total, lr, warmup)` | AdamW, schedule, clipping, early stopping |
+| `training/monitor.py` | `WeightMonitor(net, rows)` | Per-epoch statistics for weights, gradients and activations |
+| `metrics.py` | `classification_metrics(probs, targets)` | Accuracy, loss, macro F1; RMSE, MAE, R² for numbers |
+| `autograd/tensor.py` | `Tensor(rows)`, `loss.backward()` | One graph node per batch operation |
+| `autograd/ops.py` | `linear(x, w, b)`, `mean_squared_error(pred, y)` | Layers, activations and losses, each with its gradient |
+| `autograd/matrix.py`, `autograd/sparse.py` | used by `ops.py` | Row-list math on `math.sumprod`; kernels that skip zeros |
+| `autograd/gradcheck.py` | `gradient_check(params, loss_fn)` | Compare gradients with finite differences |
 
 ## Tests
 
