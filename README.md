@@ -6,9 +6,11 @@ It is small enough to read and fast enough for real tables: a residual network t
 
 ## Install
 
-Python 3.12 or newer. From a clone of this repository:
+Python 3.12 or newer:
 
 ```bash
+git clone https://github.com/roshancharlie/plaingrad.git
+cd plaingrad
 pip install -e .
 ```
 
