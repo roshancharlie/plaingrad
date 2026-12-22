@@ -27,12 +27,19 @@ def density(rows, sample=2000):
     return sum(map(bool, values)) / max(1, len(values))
 
 
-def sparse_linear(rows, weight, bias):
+def sparse_linear(rows, weight, bias=None):
+    """rows @ weight (+ bias), reading only the weight rows of non-zero inputs."""
+    empty = [0.0] * len(weight[0]) if bias is None else bias
     out = []
     for indices, values in rows:
+        if not indices:
+            out.append(list(empty))
+            continue
         columns = zip(*[weight[i] for i in indices])
-        out.append([dot(values, column) + b for column, b in zip(columns, bias)]
-                   if indices else list(bias))
+        if bias is None:
+            out.append([dot(values, column) for column in columns])
+        else:
+            out.append([dot(values, column) + b for column, b in zip(columns, bias)])
     return out
 
 

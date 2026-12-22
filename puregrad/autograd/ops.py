@@ -5,16 +5,28 @@ from functools import partial
 from typing import NamedTuple
 
 from .matrix import add_rows, column_sums, dot, dot_products, multiply_rows, zeros
-from .sparse import is_sparse, sparse_linear, sparse_weight_grad
+from .sparse import density, is_sparse, sparse_linear, sparse_weight_grad, to_sparse
 from .tensor import Tensor
+
+
+SPARSE_BELOW = 0.55  # share of non-zero values; skipping zeros is faster below about 0.63
+
+
+def _sparse_if_mostly_zero(rows):
+    """ReLU zeroes about half its outputs and their gradients; the sparse kernels give
+    identical results with fewer multiplications."""
+    if not is_sparse(rows) and density(rows, sample=16) < SPARSE_BELOW:
+        return to_sparse(rows)
+    return rows
 
 
 def linear(x, weight, bias):
     """x @ weight + bias"""
-    rows, w, b = x.data, weight.data, bias.data[0]
+    w, b = weight.data, bias.data[0]
     if x.shape[1] not in (None, len(w)) or bias.shape != (1, len(w[0])):
         raise ValueError(f"linear shape mismatch: {x.shape} @ {weight.shape} + {bias.shape}")
 
+    rows = _sparse_if_mostly_zero(x.data)  # a local copy: other ops read x.data as dense rows
     if is_sparse(rows):
         out = sparse_linear(rows, w, b)
     else:
@@ -24,11 +36,17 @@ def linear(x, weight, bias):
     def x_grad(u):
         if len(w[0]) == 1:  # faster than dot() for one output
             return [[g * wv for (wv,) in w] for (g,) in u]
+        u = _sparse_if_mostly_zero(u)
+        if is_sparse(u):
+            return sparse_linear(u, list(zip(*w)))  # u @ w^T
         return dot_products(u, w)
 
     def weight_grad(u):
         if is_sparse(rows):
             return sparse_weight_grad(rows, u, len(w))
+        u = _sparse_if_mostly_zero(u)
+        if is_sparse(u):
+            return list(map(list, zip(*sparse_weight_grad(u, rows, len(w[0])))))  # (u^T @ x)^T
         return dot_products(zip(*rows), list(zip(*u)))
 
     return Tensor.from_op(out, (x, weight, bias),

@@ -1,10 +1,15 @@
 """TensorMLP against the original engine, sparse against dense kernels, and gradients."""
 import random
 import unittest
+from contextlib import nullcontext
 from itertools import product
+from unittest import mock
 
-from puregrad import TensorMLP, gradient_check
+from puregrad import Tensor, TensorMLP, gradient_check
+from puregrad.autograd import ops
 from puregrad.autograd.matrix import flatten
+from puregrad.autograd.ops import activate, linear, softmax_cross_entropy
+from puregrad.autograd.sparse import density
 from tests import reference_v1
 
 ACTIVATIONS = ("tanh", "relu", "leaky_relu")
@@ -16,6 +21,11 @@ def random_table(rng, n_rows, n_features, filled=1.0):
     X = [[rng.gauss(0, 1) if rng.random() < filled else 0.0 for _ in range(n_features)]
          for _ in range(n_rows)]
     return X, [int(rng.random() < 0.5) for _ in range(n_rows)]
+
+
+def all_dense():
+    """linear() then never switches to the sparse kernels on its own."""
+    return mock.patch.object(ops, "SPARSE_BELOW", 0.0)
 
 
 def max_difference(matrices_a, matrices_b):
@@ -50,9 +60,28 @@ class EngineTest(unittest.TestCase):
                 weights = []
                 for sparse in (True, False):
                     model = TensorMLP(sizes, seed=5, activation=activation, sparse_inputs=sparse)
-                    model.fit(X, y, epochs=3, batch_size=32, validation_data=(X[:40], y[:40]))
+                    with all_dense() if not sparse else nullcontext():
+                        model.fit(X, y, epochs=3, batch_size=32, validation_data=(X[:40], y[:40]))
                     weights.append([p.tensor.data for p in model.params])
                 self.assertLess(max_difference(*weights), 1e-9)
+
+    def test_skipping_relu_zeros_changes_nothing(self):
+        x = Tensor(random_table(self.rng, 40, 6)[0])
+        params = [Tensor([[self.rng.gauss(0, 1) for _ in range(cols)] for _ in range(rows)])
+                  for rows, cols in ((6, 10), (1, 10), (10, 3), (1, 3))]
+        targets = [self.rng.randrange(3) for _ in range(40)]
+
+        def run():
+            hidden = activate(linear(x, *params[:2]), "relu")
+            loss = softmax_cross_entropy(linear(hidden, *params[2:]), targets)
+            loss.backward()
+            return hidden.data, loss.data, [t.grad for t in (x, *params)]
+
+        hidden, *sparse_results = run()
+        self.assertLess(density(hidden), ops.SPARSE_BELOW)  # the sparse paths really ran
+        with all_dense():
+            _, *dense_results = run()
+        self.assertEqual(sparse_results, dense_results)
 
     def test_gradients(self):
         for activation, sizes in CASES:
