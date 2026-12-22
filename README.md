@@ -100,7 +100,10 @@ print(net.predict([[0.0]], [[1]]))
 
 `workers=4` splits every batch across 4 processes and adds up their gradients, so the weights come out the same as with one process. On Windows, put the training code under `if __name__ == "__main__":`.
 
-On Windows, `train` asks not to be slowed down to save power. Without that, a CPU with both performance and efficiency cores ran training on the efficiency cores whenever another program kept the fast cores busy, 1.5 to 3 times slower. The setting goes back to what it was when training ends.
+Two options for Windows are off by default:
+
+- `fast_cores=True` asks Windows not to slow training down to save power. Without it, a CPU with both performance and efficiency cores ran training on the efficiency cores whenever another program kept the fast cores busy, 1.5 to 3 times slower. The setting goes back to what it was when training ends.
+- `parallel_start=True` starts the worker processes at the same time instead of one after another. Starting and stopping 7 workers took 0.4 s instead of 2.5 s.
 
 ## Save and load
 

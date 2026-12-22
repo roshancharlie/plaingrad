@@ -94,8 +94,8 @@ class SavingTest(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "win32", "power throttling is a Windows setting")
 class FastCoresTest(unittest.TestCase):
-    def test_training_is_never_throttled_and_restores_the_setting(self):
-        before = throttling_state()
+    def train_and_watch(self, **options):
+        """The throttling state seen during the one epoch of training."""
         seen = []
 
         class Probe:  # plugs into train() as its monitor
@@ -106,9 +106,17 @@ class FastCoresTest(unittest.TestCase):
                 seen.append(throttling_state())
 
         train(small_net(), random_split(32), random_split(8), epochs=1, batch_size=16,
-              monitor=Probe(), verbose=False)
-        self.assertEqual(seen, [(1, 0)])  # execution speed controlled, never throttled
+              monitor=Probe(), verbose=False, **options)
+        return seen
+
+    def test_fast_cores_is_never_throttled_and_restores_the_setting(self):
+        before = throttling_state()
+        self.assertEqual(self.train_and_watch(fast_cores=True), [(1, 0)])  # never throttled
         self.assertEqual(throttling_state(), before)
+
+    def test_default_leaves_the_setting_alone(self):
+        before = throttling_state()
+        self.assertEqual(self.train_and_watch(), [before])
 
 
 class ParallelTrainingTest(unittest.TestCase):
@@ -116,13 +124,13 @@ class ParallelTrainingTest(unittest.TestCase):
         # 65 rows in batches of 16 leave one row, fewer than there are workers.
         data = random_split(65)
         weights = []
-        for workers in (1, 2, 3):
+        for workers, parallel_start in ((1, False), (2, False), (3, False), (3, True)):
             net = small_net()
             train(net, data, data.head(20), epochs=2, batch_size=16, workers=workers,
-                  class_weights=[1.0, 2.5, 0.5], verbose=False)
+                  class_weights=[1.0, 2.5, 0.5], parallel_start=parallel_start, verbose=False)
             weights.append([param.tensor.data for param in net.params])
-        self.assertLess(max_difference(weights[0], weights[1]), 1e-9)
-        self.assertLess(max_difference(weights[0], weights[2]), 1e-9)
+        for other in weights[1:]:
+            self.assertLess(max_difference(weights[0], other), 1e-9)
 
 
 if __name__ == "__main__":

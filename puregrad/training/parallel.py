@@ -20,8 +20,9 @@ def _slice_gradients(model, data, ids, class_weights):
     return loss.data[0][0], weight
 
 
-def _worker(connection, model, data, class_weights, seed):
-    use_fast_cores()
+def _worker(connection, model, data, class_weights, seed, fast_cores):
+    if fast_cores:
+        use_fast_cores()
     model.dropout_rng = random.Random(seed)
     while (message := connection.recv()) is not None:
         ids, weights = message
@@ -34,12 +35,15 @@ def _worker(connection, model, data, class_weights, seed):
 class BatchGradients:
     """Computes batch gradients across processes, with the same result as one process."""
 
-    def __init__(self, model, data, class_weights=None, workers=1, seed=0):
+    def __init__(self, model, data, class_weights=None, workers=1, seed=0, fast_cores=False,
+                 parallel_start=False):
         self.model = model
         self.data = data
         self.class_weights = class_weights
         self.workers = workers
         self.seed = seed
+        self.fast_cores = fast_cores
+        self.parallel_start = parallel_start
         self.connections, self.processes = [], []
 
     def __enter__(self):
@@ -51,15 +55,16 @@ class BatchGradients:
         self.processes = [
             context.Process(target=_worker, daemon=True,
                             args=(child, self.model, self.data, self.class_weights,
-                                  self.seed + 1000 * i))
+                                  self.seed + 1000 * i, self.fast_cores))
             for i, (_, child) in enumerate(pipes, 1)]
-        if context.get_start_method() == "fork":
-            for process in self.processes:  # forking while other threads run is unsafe
-                process.start()
-        else:
-            # spawn's start() waits until its child has booted and read the model and data.
+        # spawn's start() waits until its child has booted and read the model and data.
+        # Forking while other threads run is unsafe, so fork always starts in order.
+        if self.parallel_start and context.get_start_method() != "fork":
             with ThreadPoolExecutor(max(len(self.processes), 1)) as pool:
                 list(pool.map(methodcaller("start"), self.processes))
+        else:
+            for process in self.processes:
+                process.start()
         for _, child in pipes:
             child.close()
         return self

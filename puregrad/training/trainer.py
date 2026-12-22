@@ -28,6 +28,8 @@ class TrainOptions:
     class_weights: list | None = None
     checkpoint: str | os.PathLike | None = None  # model saved here whenever validation improves
     monitor: WeightMonitor | None = None
+    fast_cores: bool = False       # Windows: never slow training down to save power
+    parallel_start: bool = False   # Windows: start the worker processes at the same time
     verbose: bool = True
     seed: int = 0
 
@@ -56,8 +58,9 @@ def train(model, train_data, val_data, epochs=10, batch_size=256, lr=5e-3, worke
     rng = random.Random(options.seed)
     history, start = [], time.perf_counter()
 
-    with fast_cores(), BatchGradients(model, train_data, options.class_weights, workers,
-                                      options.seed) as gradients:
+    with (fast_cores() if options.fast_cores else nullcontext(),
+          BatchGradients(model, train_data, options.class_weights, workers, options.seed,
+                         options.fast_cores, options.parallel_start) as gradients):
         for epoch in range(1, epochs + 1):
             epoch_start = time.perf_counter()
             batches = shuffled_batches(n_rows, batch_size, rng)
