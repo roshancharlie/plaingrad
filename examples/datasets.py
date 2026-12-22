@@ -33,8 +33,9 @@ def load_covertype(path="data/covtype.data.gz", max_rows=None):
     """The one-hot wilderness (4) and soil (40) columns become two categorical columns."""
     opener = gzip.open if str(path).endswith(".gz") else open
     with opener(path, "rt") as file:
-        rows = [_parse_covertype(line) for line in file if line[0].isdigit()]
-    return build_dataset(_sample(rows, max_rows),
+        lines = [line for line in file if line[0].isdigit()]
+    # Sampling picks by position only, so sampling lines first parses just the rows kept.
+    return build_dataset(map(_parse_covertype, _sample(lines, max_rows)),
                          numeric=lambda row: list(map(float, row[0])),
                          categorical=lambda row: row[1:3],
                          target=lambda row: row[3],
