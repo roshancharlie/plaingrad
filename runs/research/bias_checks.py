@@ -1,20 +1,18 @@
 """Which of Grinsztajn et al. 2022's tabular biases costs DeepTabularNet most? (arXiv 2207.08815)
 
 bias_checks.py TABLE SEED   one table and seed: base, noise, rotated and steps arms, one JSON line
-bias_checks.py all          the first 10 classification and 10 regression bench tables, seeds 1-3, 3 at a time
+bias_checks.py all          the first 10 classification and 10 regression bench tables, seeds 1-3, CAP at a time (default 1)
 bias_checks.py summary      the per-arm table from bias_checks.jsonl
 """
-import json, os, random, subprocess, sys, threading
+import json, random, sys
 from bisect import bisect_right
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from statistics import fmean, median
-from bench_data import load
+from bench_data import fmean, load, median, read_results, run_jobs
 from bench_fetch import TABLES
 from puregrad import DeepTabularNet, evaluate, train
 
 HERE = Path(__file__).resolve().parent
-OUT, lock = HERE / "bias_checks.jsonl", threading.Lock()
+OUT = HERE / "bias_checks.jsonl"
 CLASS = sorted(n for n, v in TABLES.items() if v[0] == "class")[:10]
 NUMBER = sorted(n for n, v in TABLES.items() if v[0] == "number")[:10]
 ARMS = ("noise", "rotated", "steps")
@@ -79,24 +77,15 @@ def one(table, seed):
 
 
 def run_all():
-    def job(args):
-        r = subprocess.run([sys.executable, "-B", __file__, *map(str, args)], capture_output=True, text=True, cwd=HERE)
-        if r.returncode:
-            with lock, open(HERE / "bias_checks.err", "a") as file:
-                file.write(f"{args}: {r.stderr[-1500:]}\n")
-            return
-        with lock, open(OUT, "a") as file:
-            file.write(r.stdout)
-    done = {(r["data"], r["seed"]) for r in map(json.loads, open(OUT))} if OUT.exists() else set()
-    with ThreadPoolExecutor(int(os.environ.get("CAP", 3))) as pool:
-        for seed in (1, 2, 3):  # a whole seed at a time, so partial results already cover every table
-            list(pool.map(job, [(t, seed) for t in CLASS + NUMBER if (t, seed) not in done]))
+    run_jobs(Path(__file__), OUT, ("data", "seed"), [[(t, seed) for t in CLASS + NUMBER] for seed in (1, 2, 3)])
 
 
 def summary():
-    rows = [json.loads(l) for l in open(OUT)]
+    rows = read_results(OUT, "data", "seed")
     tables = sorted({r["data"] for r in rows})
     print(f"{len(rows)} runs, {len(tables)} tables, seeds {sorted({r['seed'] for r in rows})}")
+    missing = [t for t in CLASS + NUMBER if t not in tables]
+    if missing: print("missing tables:", ", ".join(missing))
     for name in ARMS:
         acc, err, ratio, hurt = [], [], [], 0
         for t in tables:

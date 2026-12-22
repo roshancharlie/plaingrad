@@ -1,14 +1,12 @@
 """Cautious AdamW against AdamW on the same 20 bench tables as bias_checks.py (lr 0.005 and 0.01).
 
 cautious_adam20.py TABLE SEED [EPOCHS]   one table and seed, all 4 arms in a fresh process, one JSON line
-cautious_adam20.py all                  20 tables x seeds 1-3, one process at a time
+cautious_adam20.py all                  20 tables x seeds 1-3, a fresh process per job, CAP at a time (default 1)
 cautious_adam20.py summary              per-rate table from cautious_adam20.jsonl
 """
-import json, subprocess, sys, threading, time
-from concurrent.futures import ThreadPoolExecutor
+import json, sys, time
 from pathlib import Path
-from statistics import fmean, median
-from bench_data import load
+from bench_data import fmean, load, median, read_results, run_jobs
 from bias_checks import CLASS, NUMBER
 from cautious_adam import Cautious, check
 from puregrad import DeepTabularNet, evaluate, train
@@ -16,7 +14,7 @@ from puregrad.training import trainer
 from puregrad.training.optim import Adam
 
 HERE = Path(__file__).resolve().parent
-OUT, lock = HERE / "cautious_adam20.jsonl", threading.Lock()
+OUT = HERE / "cautious_adam20.jsonl"
 ARMS = [(variant, rate) for rate in (0.005, 0.01) for variant in ("adam", "cautious")]
 
 
@@ -39,20 +37,15 @@ def one(table, seed, epochs=12):
 
 
 def run_all():
-    def job(args):
-        r = subprocess.run([sys.executable, "-B", __file__, *map(str, args)], capture_output=True, text=True, cwd=HERE)
-        with lock, open(HERE / ("cautious_adam20.err" if r.returncode else OUT.name), "a") as file:
-            file.write(f"{args}: {r.stderr[-1500:]}\n" if r.returncode else r.stdout)
-    done = {(r["data"], r["seed"]) for r in map(json.loads, open(OUT))} if OUT.exists() else set()
-    with ThreadPoolExecutor(1) as pool:  # one process at a time (user)
-        for seed in (1, 2, 3):  # a whole seed at a time, so partial results already cover every table
-            list(pool.map(job, [(t, seed) for t in CLASS + NUMBER if (t, seed) not in done]))
+    run_jobs(Path(__file__), OUT, ("data", "seed"), [[(t, seed) for t in CLASS + NUMBER] for seed in (1, 2, 3)])
 
 
 def summary():
-    rows = [json.loads(l) for l in open(OUT)]
+    rows = read_results(OUT, "data", "seed")
     tables = sorted({r["data"] for r in rows})
     print(f"{len(rows)} runs, {len(tables)} tables, seeds {sorted({r['seed'] for r in rows})}")
+    missing = [t for t in CLASS + NUMBER if t not in tables]
+    if missing: print("missing tables:", ", ".join(missing))
     for rate in (0.005, 0.01):
         a, c = f"adam_{rate}", f"cautious_{rate}"
         acc, err, ratio, won, speed = [], [], [], {"class": 0, "number": 0}, []

@@ -51,8 +51,9 @@ class Muon(Adam):
 
 class ScheduleFree(Adam):
     """Gradients are taken at y = beta1 x + (1 - beta1) z; x, the average of z, is the model."""
+    beta2 = 0.999  # the paper's value; use_schedule_free(beta2=0.95) matches puregrad's Adam
     def __init__(self, params, weight_decay=0.0):
-        super().__init__(params, weight_decay, betas=(0.9, 0.999))
+        super().__init__(params, weight_decay, betas=(0.9, ScheduleFree.beta2))
         self.fast = [p.tensor.data[:] for p in params]       # z
         self.average = [p.tensor.data[:] for p in params]    # x
         self.weight_sum = 0.0
@@ -81,7 +82,8 @@ def use_muon(rate, base_rate):
     trainer.Adam = Muon
 
 
-def use_schedule_free():
+def use_schedule_free(beta2=0.999):
+    ScheduleFree.beta2 = beta2
     trainer.Adam = ScheduleFree
     trainer.warmup_cosine = lambda step, total_steps, base_lr, warmup_steps: base_lr * min(1.0, (step + 1) / warmup_steps)
     real = trainer.evaluate

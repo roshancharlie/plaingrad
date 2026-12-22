@@ -1,19 +1,18 @@
 """Do heavy-tailed numeric columns hurt? Standard scaling vs smooth clipping vs a quantile-to-normal map.
 
 robust_scaling.py job NAME SEED ARM   train one arm (base, clip or quantile) and print one JSON line
-robust_scaling.py all                 every table, seed and arm, 1 process at a time, one seed at a time
+robust_scaling.py all                 every table, seed and arm, a fresh process per job, CAP at a time (default 1), one seed at a time
 """
-import json, math, os, subprocess, sys, threading
+import json, math, os, sys
 from bisect import bisect_left, bisect_right
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from statistics import NormalDist
-from bench_data import load
+from bench_data import load, read_results, run_jobs
 from bench_fetch import TABLES
 from puregrad import DeepTabularNet, evaluate, train
 
 HERE = Path(__file__).resolve().parent
-OUT, ERR, lock = HERE / "robust_scaling.jsonl", HERE / "robust_scaling.err", threading.Lock()
+OUT = HERE / "robust_scaling.jsonl"
 ARMS, EPOCHS = ("base", "clip", "quantile"), int(os.environ.get("EPOCHS", 12))
 
 
@@ -55,22 +54,15 @@ def job(name, seed, arm):
                          target_scale=data.target_scale, seed=seed)
     train(net, data.train, data.val, epochs=EPOCHS, batch_size=128, seed=seed, verbose=False)
     s = evaluate(net, data.test)
-    print(json.dumps({"data": name, "seed": seed, "arm": arm, "task": TABLES[name][0], "max_abs_scaled": extreme,
+    print(json.dumps({"data": name, "seed": seed, "arm": arm, "task": TABLES[name][0], "max_abs_scaled": extreme, "epochs": EPOCHS,
                       "loss": s["loss"], "main": s.get("rmse", s.get("accuracy"))}), flush=True)
 
 
 def run_all():
-    def one(args):
-        r = subprocess.run([sys.executable, "-B", __file__, "job", *map(str, args)], capture_output=True, text=True)
-        with lock:
-            if r.returncode:
-                with open(ERR, "a") as file: file.write(f"{args}: {r.stderr[-1500:]}\n")
-            else:
-                with open(OUT, "a") as file: file.write(r.stdout)
-    done = {(r["data"], r["seed"], r["arm"]) for r in map(json.loads, open(OUT))} if OUT.exists() else set()
-    with ThreadPoolExecutor(1) as pool:  # one job at a time (user); each job is its own process, so no state is shared between arms
-        for seed in (1, 2, 3):  # a whole seed at a time, so partial results already cover every table
-            list(pool.map(one, [(n, seed, a) for n in TABLES for a in ARMS if (n, seed, a) not in done]))
+    # rows from before "epochs" was recorded used the default 12; never mix epoch counts in one results file
+    old = {r.get("epochs", 12) for r in read_results(OUT, "data", "seed", "arm")}
+    assert old <= {EPOCHS}, f"{OUT.name} holds runs with {old} epochs, not {EPOCHS}"
+    run_jobs(Path(__file__), OUT, ("data", "seed", "arm"), [[(n, seed, a) for n in TABLES for a in ARMS] for seed in (1, 2, 3)], prefix=("job",))
 
 
 if __name__ == "__main__":

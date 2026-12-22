@@ -1,7 +1,8 @@
 """load(name): one of the 40 benchmark tables as a puregrad Dataset, at most 10,000 training rows."""
-import csv, io, json, random, sys, zipfile
+import csv, io, json, math, os, random, statistics, subprocess, sys, threading, zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from statistics import median
+assert sys.version_info >= (3, 12), "puregrad needs Python 3.12 or newer"
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from bench_fetch import ROOT, TABLES
 from puregrad.data import build_dataset
@@ -16,6 +17,56 @@ DROP = {"grid-stability": ["stabf"], "tetouan-power": ["Zone 2  Power Consumptio
         "szeged-weather": ["Apparent Temperature (C)"], "adult": ["fnlwgt"], "eye_movements": ["lineNo"]}
 MEMBER = {"airline-satisfaction": "train.csv", "used-cars": "ford.csv"}
 MISSING = {"", "?", "NA", "NaN", "nan", "null", "None"}
+
+
+def fmean(xs):  # nan instead of an error, so a summary of partial results still prints
+    xs = list(xs)
+    return statistics.fmean(xs) if xs else math.nan
+
+
+def median(xs):
+    xs = list(xs)
+    return statistics.median(xs) if xs else math.nan
+
+
+def read_results(path, *key):
+    """The rows of a results file, one per key (the last written); a line cut off by a kill is skipped."""
+    rows = {}
+    if path.exists():
+        for line in open(path, encoding="utf-8"):
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            rows[tuple(row[k] for k in key)] = row
+    return list(rows.values())
+
+
+def run_jobs(script, out, key, batches, prefix=()):
+    """Run each job of each batch as a fresh process of script (CAP at a time, default 1), appending its JSON line to out.
+
+    A job is its key values, passed to the script after prefix. Jobs already in out are skipped; a failed job, or one
+    that printed something other than one JSON object, goes to the .err file next to out.
+    """
+    done = {tuple(r[k] for k in key) for r in read_results(out, *key)}
+    lock, err = threading.Lock(), out.with_suffix(".err")
+
+    def one(job):
+        r = subprocess.run([sys.executable, "-B", str(script), *map(str, prefix + job)], capture_output=True, text=True, cwd=script.parent)
+        line = r.stdout.strip()
+        try:
+            ok = not r.returncode and isinstance(json.loads(line), dict)
+        except json.JSONDecodeError:
+            ok = False
+        with lock:
+            target = out if ok else err
+            fresh = not target.exists() or target.read_bytes()[-1:] in (b"", b"\n")  # after a cut-off line, start a new one
+            with open(target, "a", encoding="utf-8", newline="\n") as file:
+                file.write(("" if fresh else "\n") + (line if ok else f"{job}: {(r.stderr or r.stdout)[-1500:].strip()}") + "\n")
+
+    with ThreadPoolExecutor(max(1, int(os.environ.get("CAP", 1)))) as pool:
+        for batch in batches:  # one batch (a whole seed) at a time, so partial results already cover every table
+            list(pool.map(one, [job for job in batch if job not in done]))
 
 
 def read(name):

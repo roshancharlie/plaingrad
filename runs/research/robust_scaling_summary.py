@@ -1,9 +1,10 @@
 """Summarise robust_scaling.jsonl: each arm against standard scaling, per task and per extreme/plain tables."""
-import json, math
+import math
 from collections import defaultdict
 from pathlib import Path
-from statistics import fmean, median
-rows = [json.loads(l) for l in open(Path(__file__).parent / "robust_scaling.jsonl")]
+from bench_data import fmean, median, read_results
+from bench_fetch import TABLES
+rows = read_results(Path(__file__).parent / "robust_scaling.jsonl", "data", "seed", "arm")
 runs = defaultdict(list)
 for r in rows:
     runs[r["data"], r["arm"]].append(r)
@@ -11,6 +12,8 @@ tables = sorted({d for d, a in runs if all((d, x) in runs for x in ("base", "cli
 mean = {(d, a): {k: fmean(r[k] for r in runs[d, a]) for k in ("loss", "main")} for d in tables for a in ("base", "clip", "quantile")}
 task = {r["data"]: r["task"] for r in rows}
 extreme = {r["data"]: r["max_abs_scaled"] > 10 for r in rows}
+missing = [d for d in TABLES if d not in tables]
+if missing: print("tables without all three arms:", ", ".join(missing))
 print(f"{len(rows)} runs, {len(tables)} tables complete, extreme {sum(extreme[d] for d in tables)}, seeds {sorted({r['seed'] for r in rows})}")
 
 
