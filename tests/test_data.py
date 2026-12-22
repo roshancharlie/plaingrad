@@ -46,6 +46,20 @@ class BuildDatasetTest(unittest.TestCase):
                 for c in overall:  # within 2 rows: slicing the spread order can be off by 1 at each end
                     self.assertLess(abs(counts[c] - n * overall[c] / len(rows)), 2)
 
+    def test_missing_numbers_become_the_mean_and_get_a_flag(self):
+        # Row i lacks column 0 when i % 5 < 2 (None or NaN); the target i tells rows apart.
+        rows = [([None, float("nan")][i % 5] if i % 5 < 2 else float(i), float(i))
+                for i in range(100)]
+        data = build_dataset(rows, numeric=list, target=lambda row: row[1], log_columns=[0])
+        for split in (data.train, data.val, data.test):
+            for (value, _, flag), i in zip(split.numeric, split.targets):
+                self.assertEqual(flag, float(i % 5 < 2))
+                if flag:
+                    self.assertEqual(value, 0.0)  # the training mean, once scaled
+        present = [row[0] for row in data.train.numeric if not row[2]]
+        self.assertAlmostEqual(fmean(present), 0.0)  # scaled by the present values only
+        self.assertEqual(len(data.train.numeric[0]), 3)  # the full column gets no flag
+
 
 class MetricsTest(unittest.TestCase):
     def test_known_values(self):

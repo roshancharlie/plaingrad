@@ -43,7 +43,9 @@ def build_dataset(rows, numeric, target, class_names=None, categorical=lambda ro
                   log_columns=(), seed=42, val_frac=0.1, test_frac=0.2):
     """Split and encode a table; numeric, categorical and target each read one row.
 
-    Without class_names, target is a number to predict instead of a class id.
+    Without class_names, target is a number to predict instead of a class id. A missing number
+    (None or NaN) becomes its column's training mean, and each column with gaps in the training
+    rows gains a 0/1 "was missing" column at the end of the numeric row.
     """
     rows = list(rows)
     random.Random(seed).shuffle(rows)
@@ -56,16 +58,26 @@ def build_dataset(rows, numeric, target, class_names=None, categorical=lambda ro
     def read_numeric(row):
         values = numeric(row)
         for j in log_columns:  # heavy-tailed columns
-            values[j] = math.copysign(math.log1p(abs(values[j])), values[j])
+            if not _is_missing(values[j]):
+                values[j] = math.copysign(math.log1p(abs(values[j])), values[j])
         return values
 
-    scales = [_mean_and_scale(column) for column in zip(*map(read_numeric, train))]
+    columns = list(zip(*map(read_numeric, train)))
+    scales = [_mean_and_scale([v for v in column if not _is_missing(v)] or [0.0])
+              for column in columns]
+    flagged = [j for j, column in enumerate(columns) if any(map(_is_missing, column))]
+
+    def encode_numeric(row):
+        values = read_numeric(row)
+        scaled = [0.0 if _is_missing(v) else (v - mean) / std  # 0.0 is the mean once scaled
+                  for v, (mean, std) in zip(values, scales)]
+        return scaled + [float(_is_missing(values[j])) for j in flagged]
+
     vocabularies = [{value: i for i, value in enumerate(sorted(set(column)), start=1)}
                     for column in zip(*map(categorical, train))]
 
     def encode(part):
-        return Split([[(v - mean) / std for v, (mean, std) in zip(read_numeric(row), scales)]
-                      for row in part],
+        return Split(list(map(encode_numeric, part)),
                      [[vocabulary.get(value, 0) for value in column] for vocabulary, column
                       in zip(vocabularies, zip(*map(categorical, part)))],
                      list(map(target, part)))
@@ -73,6 +85,10 @@ def build_dataset(rows, numeric, target, class_names=None, categorical=lambda ro
     target_scale = _mean_and_scale(list(map(target, train))) if class_names is None else (0.0, 1.0)
     return Dataset(encode(train), encode(val), encode(test),
                    [len(vocabulary) + 1 for vocabulary in vocabularies], class_names, target_scale)
+
+
+def _is_missing(value):
+    return value is None or value != value  # NaN is the only value not equal to itself
 
 
 def _class_spread(classes):
