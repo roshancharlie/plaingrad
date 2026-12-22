@@ -3,7 +3,7 @@ import time
 from itertools import product
 
 from examples.datasets import load_adult
-from puregrad import TensorMLP
+from plaingrad import TensorMLP
 
 HIDDEN_LAYERS = ([16], [32], [64], [32, 16])
 ACTIVATIONS = ("tanh", "relu")

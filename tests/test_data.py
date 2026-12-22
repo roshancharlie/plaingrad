@@ -4,8 +4,8 @@ import unittest
 from collections import Counter
 from statistics import fmean, pstdev
 
-from puregrad import build_dataset
-from puregrad.metrics import classification_metrics
+from plaingrad import build_dataset
+from plaingrad.metrics import classification_metrics
 
 
 class BuildDatasetTest(unittest.TestCase):

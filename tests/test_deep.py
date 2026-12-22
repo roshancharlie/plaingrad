@@ -7,8 +7,8 @@ from contextlib import nullcontext
 from itertools import product
 from pathlib import Path
 
-from puregrad import DeepTabularNet, Split, evaluate, gradient_check, train
-from puregrad.training.cpu import throttling_state
+from plaingrad import DeepTabularNet, Split, evaluate, gradient_check, train
+from plaingrad.training.cpu import throttling_state
 from tests.test_engine import max_difference
 
 

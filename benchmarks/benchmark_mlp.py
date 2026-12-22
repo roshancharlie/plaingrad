@@ -10,9 +10,9 @@ import time
 from collections import Counter
 
 from examples.datasets import load_adult, load_breast_cancer, load_synthetic
-from puregrad import TensorMLP, gradient_check
-from puregrad.metrics import classification_metrics
-from puregrad.training.monitor import activation_stats
+from plaingrad import TensorMLP, gradient_check
+from plaingrad.metrics import classification_metrics
+from plaingrad.training.monitor import activation_stats
 
 
 def parse_args():

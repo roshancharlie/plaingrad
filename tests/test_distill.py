@@ -3,7 +3,7 @@ import random
 import unittest
 
 from examples.distill import DistilledNet, mix_rows, teacher_targets
-from puregrad import DeepTabularNet, gradient_check, train
+from plaingrad import DeepTabularNet, gradient_check, train
 from tests.test_deep import random_split, small_net
 from tests.test_engine import max_difference
 

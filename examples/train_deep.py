@@ -5,7 +5,7 @@ import math
 import time
 
 from examples.datasets import LOADERS
-from puregrad import DeepTabularNet, WeightMonitor, evaluate, gradient_check, train
+from plaingrad import DeepTabularNet, WeightMonitor, evaluate, gradient_check, train
 
 
 def parse_args():

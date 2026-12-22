@@ -22,10 +22,10 @@ import time
 
 from examples.datasets import LOADERS
 from examples.train_deep import as_json
-from puregrad import DeepTabularNet, Split, evaluate, train
-from puregrad.autograd.ops import mean_squared_error, softmax
-from puregrad.autograd.tensor import Tensor
-from puregrad.metrics import classification_metrics, regression_metrics
+from plaingrad import DeepTabularNet, Split, evaluate, train
+from plaingrad.autograd.ops import mean_squared_error, softmax
+from plaingrad.autograd.tensor import Tensor
+from plaingrad.metrics import classification_metrics, regression_metrics
 
 
 def distillation_cross_entropy(logits, labels, soft_targets, weight, temperature):

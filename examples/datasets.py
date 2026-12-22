@@ -4,7 +4,7 @@ import gzip
 import random
 import sys
 
-from puregrad.data import build_dataset
+from plaingrad.data import build_dataset
 
 ADULT_CLASSES = ["<=50K", ">50K"]
 ADULT_NUMERIC = [0, 2, 4, 10, 11, 12]

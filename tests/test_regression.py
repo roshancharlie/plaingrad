@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from puregrad import DeepTabularNet, build_dataset, evaluate, gradient_check, train
-from puregrad.metrics import regression_metrics
+from plaingrad import DeepTabularNet, build_dataset, evaluate, gradient_check, train
+from plaingrad.metrics import regression_metrics
 from tests.test_engine import max_difference
 
 

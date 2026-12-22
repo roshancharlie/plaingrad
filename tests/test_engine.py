@@ -5,11 +5,11 @@ from contextlib import nullcontext
 from itertools import product
 from unittest import mock
 
-from puregrad import Tensor, TensorMLP, gradient_check
-from puregrad.autograd import ops
-from puregrad.autograd.matrix import flatten
-from puregrad.autograd.ops import activate, linear, softmax_cross_entropy
-from puregrad.autograd.sparse import density
+from plaingrad import Tensor, TensorMLP, gradient_check
+from plaingrad.autograd import ops
+from plaingrad.autograd.matrix import flatten
+from plaingrad.autograd.ops import activate, linear, softmax_cross_entropy
+from plaingrad.autograd.sparse import density
 from tests import reference_v1
 
 ACTIVATIONS = ("tanh", "relu", "leaky_relu")

@@ -1,4 +1,4 @@
-# puregrad
+# plaingrad
 
 Deep learning for tables, written with only Python's standard library. It has a reverse-mode autodiff engine that works on whole batches, and on top of it a tabular network with category embeddings and residual blocks, AdamW, early stopping and multi-process training. No NumPy, no PyTorch. It predicts classes or numbers.
 
@@ -17,8 +17,8 @@ pip install -e .
 A `Tensor` is a matrix stored as a list of rows. Operations record how they were computed, and `backward()` fills `.grad` on every tensor that led to the result:
 
 ```python
-from puregrad import Tensor
-from puregrad.autograd.ops import linear, mean_squared_error
+from plaingrad import Tensor
+from plaingrad.autograd.ops import linear, mean_squared_error
 
 x = Tensor.constant([[1.0, 2.0], [3.0, 4.0]])  # 2 rows of input, no gradient
 w = Tensor([[0.5], [-0.5]])                    # 2 inputs -> 1 output
@@ -31,7 +31,7 @@ print(w.grad)     # [[-9.0], [-13.0]]
 print(b.grad)     # [[-4.0]]
 ```
 
-Each operation in [ops.py](puregrad/autograd/ops.py) is one node for the whole batch, with its gradient written by hand: linear, embeddings, LayerNorm, dropout, ReLU, tanh, GELU, and three losses.
+Each operation in [ops.py](plaingrad/autograd/ops.py) is one node for the whole batch, with its gradient written by hand: linear, embeddings, LayerNorm, dropout, ReLU, tanh, GELU, and three losses.
 
 ## Train on your own table
 
@@ -39,7 +39,7 @@ Tell `build_dataset` how to read one row. It shuffles, splits into train, valida
 
 ```python
 import random
-from puregrad import DeepTabularNet, build_dataset, evaluate, train
+from plaingrad import DeepTabularNet, build_dataset, evaluate, train
 
 rng = random.Random(0)
 rows = [(rng.gauss(0, 1), rng.choice(["red", "blue"])) for _ in range(2000)]
@@ -61,7 +61,7 @@ print(evaluate(net, data.test)["accuracy"])  # 0.9975
 
 ### Settings
 
-The settings you are most likely to change are named arguments: `width`, `depth` and `dropout` for the network; `epochs`, `batch_size`, `lr` and `workers` for `train`. The rest are optional keywords, listed with their defaults in `NetOptions` ([deep.py](puregrad/models/deep.py)) and `TrainOptions` ([trainer.py](puregrad/training/trainer.py)):
+The settings you are most likely to change are named arguments: `width`, `depth` and `dropout` for the network; `epochs`, `batch_size`, `lr` and `workers` for `train`. The rest are optional keywords, listed with their defaults in `NetOptions` ([deep.py](plaingrad/models/deep.py)) and `TrainOptions` ([trainer.py](plaingrad/training/trainer.py)):
 
 ```python
 net = DeepTabularNet(n_numeric=1, cat_cardinalities=data.cardinalities, n_classes=2,
@@ -128,7 +128,7 @@ The file is JSON and holds the network's settings and weights. It does not hold 
 `gradient_check` compares the engine's gradients with finite differences. `WeightMonitor` records, after each epoch, the spread of weights and activations, gradient norms, update sizes and dead ReLU units:
 
 ```python
-from puregrad import WeightMonitor, gradient_check
+from plaingrad import WeightMonitor, gradient_check
 
 batch = data.train.head(32)
 print(gradient_check(net.params, lambda: net.loss(batch))["max_abs_error"])  # far below 1e-6
