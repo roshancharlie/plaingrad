@@ -1,0 +1,7 @@
+{"data": "MagicTelescope", "seed": 1, "arm": "sf0.03", "loss": 0.32931459124188706, "main": 0.853767942583732, "best_val_loss": 0.32350338078608976, "epoch_seconds": 27.101971066668437}
+{"data": "MagicTelescope", "seed": 1, "arm": "adam", "loss": 0.33175120793030594, "main": 0.8561602870813397, "best_val_loss": 0.3307580109909671, "epoch_seconds": 27.926574274984887}
+{"data": "MagicTelescope", "seed": 1, "arm": "sf0.0125", "loss": 0.33145979971292855, "main": 0.8546650717703349, "best_val_loss": 0.32791786639214754, "epoch_seconds": 27.97321587499755}
+{"data": "MiniBooNE", "seed": 1, "arm": "adam", "loss": 0.2229075424999311, "main": 0.9106, "best_val_loss": 0.23103624075996032, "epoch_seconds": 43.55841274999451}
+{"data": "MiniBooNE", "seed": 1, "arm": "sf0.0125", "loss": 0.2077751034784813, "main": 0.9171, "best_val_loss": 0.21355985322274446, "epoch_seconds": 45.313247258333526}
+{"data": "MiniBooNE", "seed": 1, "arm": "sf0.03", "loss": 0.2003947881528715, "main": 0.9216, "best_val_loss": 0.20581097630384423, "epoch_seconds": 45.40742528333794}
+{"data": "adult", "seed": 1, "arm": "adam", "loss": 0.3094867780714174, "main": 0.8541, "best_val_loss": 0.3089766857500457, "epoch_seconds": 29.207273208342183}

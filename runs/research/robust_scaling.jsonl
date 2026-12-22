@@ -1,0 +1,7 @@
+{"data": "electricity", "seed": 1, "arm": "clip", "task": "class", "max_abs_scaled": 81.58884717815052, "loss": 0.44184560404882944, "main": 0.7903930131004366}
+{"data": "electricity", "seed": 1, "arm": "quantile", "task": "class", "max_abs_scaled": 81.58884717815052, "loss": 0.4066086452148335, "main": 0.8080682054481181}
+{"data": "electricity", "seed": 1, "arm": "base", "task": "class", "max_abs_scaled": 81.58884717815052, "loss": 0.4413048424971875, "main": 0.7893532959035142}
+{"data": "eye_movements", "seed": 1, "arm": "base", "task": "class", "max_abs_scaled": 17.1741750823723, "loss": 0.6642940084711203, "main": 0.5909568874868559}
+{"data": "eye_movements", "seed": 1, "arm": "quantile", "task": "class", "max_abs_scaled": 17.1741750823723, "loss": 0.666224677756281, "main": 0.5967402733964248}
+{"data": "eye_movements", "seed": 1, "arm": "clip", "task": "class", "max_abs_scaled": 17.1741750823723, "loss": 0.6613896710271107, "main": 0.5883280757097792}
+{"data": "albert", "seed": 1, "arm": "base", "task": "class", "max_abs_scaled": 82.47580567548104, "loss": 0.6336536168388528, "main": 0.6394}
