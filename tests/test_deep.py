@@ -7,7 +7,7 @@ from contextlib import nullcontext
 from itertools import product
 from pathlib import Path
 
-from puregrad import DeepTabularNet, Split, gradient_check, train
+from puregrad import DeepTabularNet, Split, evaluate, gradient_check, train
 from puregrad.training.cpu import throttling_state
 from tests.test_engine import max_difference
 
@@ -42,7 +42,7 @@ class GradientTest(unittest.TestCase):
         self.assertLess(gradient_check(net.params, loss, samples=400)["max_abs_error"], 1e-6)
 
     def test_every_architecture_and_activation(self):
-        for arch, activation in product(("resnet", "mlp"), ("relu", "tanh", "gelu")):
+        for arch, activation in product(("resnet", "mlp", "linear"), ("relu", "tanh", "gelu")):
             with self.subTest(arch=arch, activation=activation):
                 self.assert_gradients_match(small_net(arch=arch, activation=activation))
 
@@ -51,6 +51,18 @@ class GradientTest(unittest.TestCase):
 
     def test_class_weights(self):
         self.assert_gradients_match(small_net(), class_weights=[1.0, 2.0, 0.5])
+
+
+class LinearTest(unittest.TestCase):
+    def test_logistic_regression_learns_a_linear_boundary(self):
+        rng = random.Random(0)
+        numeric = [[rng.gauss(0, 1), rng.gauss(0, 1)] for _ in range(400)]
+        colour = [rng.randrange(2) for _ in range(400)]
+        labels = [int(a - b + 2 * c > 1) for (a, b), c in zip(numeric, colour)]
+        data = Split(numeric, [colour], labels)
+        net = DeepTabularNet(2, [2], 2, arch="linear", seed=1)
+        train(net, data, data, epochs=20, batch_size=32, lr=0.05, verbose=False)
+        self.assertGreater(evaluate(net, data)["accuracy"], 0.95)
 
 
 class OptionsTest(unittest.TestCase):

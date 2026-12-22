@@ -30,7 +30,7 @@ class RegressionTest(unittest.TestCase):
     def test_gradients(self):
         data = price_table(100)
         batch = data.train.head(24)
-        for arch in ("resnet", "mlp"):
+        for arch in ("resnet", "mlp", "linear"):
             with self.subTest(arch=arch):
                 net = small_net(data, arch=arch, activation="gelu")
                 check = gradient_check(net.params, lambda net=net: net.loss(batch), samples=200)

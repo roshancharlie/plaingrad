@@ -16,7 +16,7 @@ def parse_args():
     option("--max-rows", type=int, help="use a random subset of the dataset")
     option("--max-train", type=int, help="use only this many training rows")
 
-    option("--arch", choices=["resnet", "mlp"], default="resnet")
+    option("--arch", choices=["resnet", "mlp", "linear"], default="resnet")
     option("--activation", choices=["relu", "tanh", "gelu"], default="relu")
     option("--width", type=int, default=64)
     option("--depth", type=int, default=3)

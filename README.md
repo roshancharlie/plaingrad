@@ -152,7 +152,7 @@ python -m benchmarks.benchmark_mlp                # speed on synthetic data
 | `autograd/tensor.py` | `Tensor` and the backward pass, one graph node per batch operation |
 | `autograd/ops.py` | Linear, LayerNorm, embeddings, dropout, activations and losses, each with its gradient |
 | `autograd/matrix.py`, `autograd/sparse.py` | Row-list math built on `math.sumprod`; kernels that skip zeros |
-| `models/deep.py`, `models/mlp.py` | `DeepTabularNet` (classes or numbers) and `TensorMLP` (two classes) |
+| `models/deep.py`, `models/mlp.py` | `DeepTabularNet` (classes or numbers; `arch="linear"` is logistic regression) and `TensorMLP` (two classes) |
 | `training/optim.py`, `training/loop.py` | Adam and AdamW, warmup + cosine schedule, clipping, early stopping |
 | `training/trainer.py`, `training/parallel.py` | Training loop; each batch split across processes |
 | `training/monitor.py` | Per-epoch statistics for weights, gradients and activations |

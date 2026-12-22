@@ -27,15 +27,15 @@ from .init import init_linear
 class NetOptions:
     """The rarely changed options of DeepTabularNet."""
 
-    arch: str = "resnet"      # "resnet" (residual blocks) or "mlp" (plain layers)
+    arch: str = "resnet"      # "resnet" (residual blocks), "mlp" (plain layers) or "linear"
     activation: str = "relu"  # "relu", "tanh" or "gelu"
     emb_dim: int = 8          # size of each category embedding
     block_expansion: int = 2  # hidden width of a residual block / width
     seed: int = 42
 
     def __post_init__(self):
-        if self.arch not in ("resnet", "mlp"):
-            raise ValueError("arch must be resnet or mlp")
+        if self.arch not in ("resnet", "mlp", "linear"):
+            raise ValueError("arch must be resnet, mlp or linear")
         if self.activation not in ("relu", "tanh", "gelu"):
             raise ValueError("activation must be relu, tanh or gelu")
 
@@ -69,6 +69,9 @@ class DeepTabularNet:
         self.embeddings = [self._embedding(f"emb{j}", size, options.emb_dim)
                            for j, size in enumerate(cat_cardinalities)]
         n_inputs = n_numeric + options.emb_dim * len(cat_cardinalities)
+        if self.arch == "linear":  # logistic regression; embeddings into one layer stay linear
+            self.head = self._linear("head", n_inputs, n_classes or 1)
+            return
         self.stem = self._linear("stem", n_inputs, width)
         if self.arch == "resnet":
             hidden = width * options.block_expansion
@@ -116,7 +119,10 @@ class DeepTabularNet:
         """
         record = {} if record is None else record
         p = self.dropout if train else 0.0
-        x = linear(self._input_features(numeric, categorical), *self.stem)
+        x = self._input_features(numeric, categorical)
+        if self.arch == "linear":
+            return linear(x, *self.head)
+        x = linear(x, *self.stem)
         if self.arch == "mlp":
             x = activate(x, self.activation)
         record["stem"] = x.data
