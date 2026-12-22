@@ -100,6 +100,8 @@ print(net.predict([[0.0]], [[1]]))
 
 `workers=4` splits every batch across 4 processes and adds up their gradients, so the weights come out the same as with one process. On Windows, put the training code under `if __name__ == "__main__":`.
 
+On Windows, `train` asks not to be slowed down to save power. Without that, a CPU with both performance and efficiency cores ran training on the efficiency cores whenever another program kept the fast cores busy, 1.5 to 3 times slower. The setting goes back to what it was when training ends.
+
 ## Save and load
 
 ```python

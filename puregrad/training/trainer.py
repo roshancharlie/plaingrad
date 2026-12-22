@@ -9,6 +9,7 @@ from functools import partial
 
 from ..data import Split
 from ..metrics import classification_metrics, regression_metrics
+from .cpu import fast_cores
 from .loop import EarlyStopping, shuffled_batches
 from .monitor import WeightMonitor
 from .optim import Adam, clip_scale, warmup_cosine
@@ -55,8 +56,8 @@ def train(model, train_data, val_data, epochs=10, batch_size=256, lr=5e-3, worke
     rng = random.Random(options.seed)
     history, start = [], time.perf_counter()
 
-    with BatchGradients(model, train_data, options.class_weights, workers,
-                        options.seed) as gradients:
+    with fast_cores(), BatchGradients(model, train_data, options.class_weights, workers,
+                                      options.seed) as gradients:
         for epoch in range(1, epochs + 1):
             epoch_start = time.perf_counter()
             batches = shuffled_batches(n_rows, batch_size, rng)

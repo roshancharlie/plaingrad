@@ -1,11 +1,14 @@
 """DeepTabularNet: gradients of every operation, saving, and multi-process training."""
 import random
+import sys
 import tempfile
 import unittest
+from contextlib import nullcontext
 from itertools import product
 from pathlib import Path
 
 from puregrad import DeepTabularNet, Split, gradient_check, train
+from puregrad.training.cpu import throttling_state
 from tests.test_engine import max_difference
 
 
@@ -87,6 +90,25 @@ class SavingTest(unittest.TestCase):
         # train() ends on the best weights, the same ones the last checkpoint saved
         self.assertEqual([p.tensor.data for p in net.params],
                          [p.tensor.data for p in loaded.params])
+
+
+@unittest.skipUnless(sys.platform == "win32", "power throttling is a Windows setting")
+class FastCoresTest(unittest.TestCase):
+    def test_training_is_never_throttled_and_restores_the_setting(self):
+        before = throttling_state()
+        seen = []
+
+        class Probe:  # plugs into train() as its monitor
+            def watch_step(self):
+                return nullcontext()
+
+            def on_epoch(self, epoch, record):
+                seen.append(throttling_state())
+
+        train(small_net(), random_split(32), random_split(8), epochs=1, batch_size=16,
+              monitor=Probe(), verbose=False)
+        self.assertEqual(seen, [(1, 0)])  # execution speed controlled, never throttled
+        self.assertEqual(throttling_state(), before)
 
 
 class ParallelTrainingTest(unittest.TestCase):

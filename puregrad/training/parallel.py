@@ -6,6 +6,7 @@ from contextlib import suppress
 from itertools import batched
 
 from ..autograd.matrix import dot
+from .cpu import use_fast_cores
 
 
 def _slice_gradients(model, data, ids, class_weights):
@@ -18,6 +19,7 @@ def _slice_gradients(model, data, ids, class_weights):
 
 
 def _worker(connection, model, data, class_weights, seed):
+    use_fast_cores()
     model.dropout_rng = random.Random(seed)
     while (message := connection.recv()) is not None:
         ids, weights = message
