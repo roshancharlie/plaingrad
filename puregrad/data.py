@@ -1,6 +1,8 @@
 """Split, scale and encode tables. Everything is fitted on training rows only."""
 import math
 import random
+from collections import Counter
+from operator import itemgetter
 from typing import NamedTuple
 
 from .autograd.matrix import mean_and_std
@@ -45,6 +47,9 @@ def build_dataset(rows, numeric, target, class_names=None, categorical=lambda ro
     """
     rows = list(rows)
     random.Random(seed).shuffle(rows)
+    if class_names is not None:  # stratify: spread each class evenly so every slice keeps its share
+        spread = _class_spread(list(map(target, rows)))
+        rows = [row for _, row in sorted(zip(spread, rows), key=itemgetter(0))]
     n_test, n_val = int(len(rows) * test_frac), int(len(rows) * val_frac)
     test, val, train = rows[:n_test], rows[n_test:n_test + n_val], rows[n_test + n_val:]
 
@@ -68,6 +73,14 @@ def build_dataset(rows, numeric, target, class_names=None, categorical=lambda ro
     target_scale = _mean_and_scale(list(map(target, train))) if class_names is None else (0.0, 1.0)
     return Dataset(encode(train), encode(val), encode(test),
                    [len(vocabulary) + 1 for vocabulary in vocabularies], class_names, target_scale)
+
+
+def _class_spread(classes):
+    """Each row's position within its class, as a fraction of the class size."""
+    counts, seen = Counter(classes), Counter()
+    for c in classes:
+        seen[c] += 1
+        yield (seen[c] - 0.5) / counts[c]
 
 
 def _mean_and_scale(values):

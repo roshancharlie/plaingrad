@@ -1,5 +1,7 @@
 """Dataset encoding and metrics."""
+import random
 import unittest
+from collections import Counter
 from statistics import fmean, pstdev
 
 from puregrad import build_dataset
@@ -31,6 +33,18 @@ class BuildDatasetTest(unittest.TestCase):
         rows = self.data.train.one_hot(self.data.cardinalities)
         self.assertEqual({len(row) for row in rows}, {1 + 71})
         self.assertEqual({sum(row[1:]) for row in rows}, {1.0})
+
+    def test_classes_keep_their_share_in_every_split(self):
+        rng = random.Random(0)
+        rows = [(rng.random(), min(6, int(rng.expovariate(0.7)))) for _ in range(997)]
+        for seed in range(10):
+            data = build_dataset(rows, numeric=lambda row: [row[0]], target=lambda row: row[1],
+                                 class_names=list(range(7)), seed=seed)
+            overall = Counter(row[1] for row in rows)
+            for split in (data.val, data.test):
+                counts, n = Counter(split.targets), len(split.targets)
+                for c in overall:  # within 2 rows: slicing the spread order can be off by 1 at each end
+                    self.assertLess(abs(counts[c] - n * overall[c] / len(rows)), 2)
 
 
 class MetricsTest(unittest.TestCase):
