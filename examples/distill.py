@@ -59,7 +59,7 @@ class DistilledNet(DeepTabularNet):
     """A DeepTabularNet whose training targets are (label or None, teachers' target) pairs."""
 
     distill_weight = 0.5
-    temperature = 2.0
+    temperature = 1.0  # beat 2 and 4 on Covertype in our trial
 
     def loss(self, data, class_weights=None, train=False):
         numeric, categorical, targets = data
@@ -157,7 +157,7 @@ def parse_args():
     option("--extra-rows", type=float, default=1.0, help="mixed rows per training row")
     option("--swap", type=float, default=0.3, help="chance each feature of a mixed row swaps")
     option("--distill-weight", type=float, default=0.5, help="share of the teachers' loss")
-    option("--temperature", type=float, default=2.0)
+    option("--temperature", type=float, default=1.0)
     option("--workers", type=int, default=1)
     option("--seed", type=int, default=1)
     return parser.parse_args()
