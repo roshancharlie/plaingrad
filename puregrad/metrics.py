@@ -16,8 +16,9 @@ def classification_metrics(probs, targets):
     precision = [hits[c] / max(1, n_predicted[c]) for c in range(n_classes)]
     recall = [hits[c] / max(1, n_actual[c]) for c in range(n_classes)]
     f1 = [2 * p * r / max(1e-15, p + r) for p, r in zip(precision, recall)]
+    present = n_predicted.keys() | n_actual.keys()  # as sklearn: a class in neither has no F1
     return {"loss": -log_likelihood / n, "accuracy": hits.total() / n,
-            "macro_f1": sum(f1) / n_classes, "per_class_f1": f1,
+            "macro_f1": sum(f1[c] for c in present) / len(present), "per_class_f1": f1,
             "per_class_precision": precision, "per_class_recall": recall}
 
 

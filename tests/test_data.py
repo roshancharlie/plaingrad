@@ -42,6 +42,10 @@ class MetricsTest(unittest.TestCase):
         self.assertAlmostEqual(metrics["per_class_recall"][1], 2 / 3)
         self.assertAlmostEqual(metrics["macro_f1"], (2 / 3 + 0.8) / 2)
 
+    def test_macro_f1_skips_absent_classes(self):
+        probs = [[0.8, 0.1, 0.1], [0.1, 0.8, 0.1]]  # class 2 neither predicted nor present
+        self.assertAlmostEqual(classification_metrics(probs, [0, 1])["macro_f1"], 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()
