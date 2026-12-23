@@ -59,7 +59,7 @@ def train(model, train_data, val_data, epochs=10, batch_size=256, lr=5e-3, worke
     history, start = [], time.perf_counter()
 
     with (fast_cores() if options.fast_cores else nullcontext(),
-          BatchGradients(model, train_data, options.class_weights, workers, options.seed,
+          BatchGradients(model, train_data, options.class_weights, workers,
                          options.fast_cores, options.parallel_start) as gradients):
         for epoch in range(1, epochs + 1):
             epoch_start = time.perf_counter()

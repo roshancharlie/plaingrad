@@ -86,12 +86,13 @@ def embedding(indices, table):
     return Tensor.from_op([table.data[i] for i in indices], (table,), (table_grad,))
 
 
-def dropout(x, p, rng):
-    """Inverted dropout: survivors are scaled up."""
+def dropout(x, p, rngs):
+    """Inverted dropout: survivors are scaled up. rngs holds one generator per row."""
     if p <= 0.0:
         return x
     keep = 1.0 / (1.0 - p)
-    mask = [[keep if rng.random() >= p else 0.0 for _ in row] for row in x.data]
+    mask = [[keep if rng.random() >= p else 0.0 for _ in row]
+            for row, rng in zip(x.data, rngs)]
     return Tensor.from_op(multiply_rows(x.data, mask), (x,), (lambda u: multiply_rows(u, mask),))
 
 

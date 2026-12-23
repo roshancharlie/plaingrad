@@ -11,8 +11,13 @@ from ..autograd.matrix import dot
 from .cpu import use_fast_cores
 
 
-def _slice_gradients(model, data, ids, class_weights):
-    """Fill the model's gradients; return (mean loss, total weight)."""
+def _slice_gradients(model, data, ids, class_weights, start, batch_seed):
+    """Fill the model's gradients; return (mean loss, total weight).
+
+    start is the slice's position in its batch.
+    """
+    model.dropout_rng = random.Random(batch_seed)
+    model.dropout_rng.getrandbits(64 * start)  # skip the 64-bit seeds of the rows before
     batch = data.take(ids)
     loss = model.loss(batch, class_weights, train=True)
     loss.backward()
@@ -20,30 +25,32 @@ def _slice_gradients(model, data, ids, class_weights):
     return loss.data[0][0], weight
 
 
-def _worker(connection, model, data, class_weights, seed, fast_cores):
+def _worker(connection, model, data, class_weights, fast_cores):
     if fast_cores:
         use_fast_cores()
-    model.dropout_rng = random.Random(seed)
     while (message := connection.recv()) is not None:
-        ids, weights = message
+        ids, start, batch_seed, weights = message
         for param, rows in zip(model.params, weights):
             param.tensor.data = rows
-        loss, weight = _slice_gradients(model, data, ids, class_weights)
+        loss, weight = _slice_gradients(model, data, ids, class_weights, start, batch_seed)
         connection.send((loss, weight, [param.tensor.grad for param in model.params]))
 
 
 class BatchGradients:
-    """Computes batch gradients across processes, with the same result as one process."""
+    """Computes batch gradients across processes, with the same result as one process.
 
-    def __init__(self, model, data, class_weights=None, workers=1, seed=0, fast_cores=False,
+    Dropout masks belong to rows, not to processes.
+    """
+
+    def __init__(self, model, data, class_weights=None, workers=1, fast_cores=False,
                  parallel_start=False):
         self.model = model
         self.data = data
         self.class_weights = class_weights
         self.workers = workers
-        self.seed = seed
         self.fast_cores = fast_cores
         self.parallel_start = parallel_start
+        self.dropout_rng = model.dropout_rng
         self.connections, self.processes = [], []
 
     def __enter__(self):
@@ -55,8 +62,8 @@ class BatchGradients:
         self.processes = [
             context.Process(target=_worker, daemon=True,
                             args=(child, self.model, self.data, self.class_weights,
-                                  self.seed + 1000 * i, self.fast_cores))
-            for i, (_, child) in enumerate(pipes, 1)]
+                                  self.fast_cores))
+            for _, child in pipes]
         # spawn's start() waits until its child has booted and read the model and data.
         # Forking while other threads run is unsafe, so fork always starts in order.
         if self.parallel_start and context.get_start_method() != "fork":
@@ -70,6 +77,7 @@ class BatchGradients:
         return self
 
     def __exit__(self, *_):
+        self.model.dropout_rng = self.dropout_rng
         for connection in self.connections:
             with suppress(OSError):  # worker may have died
                 connection.send(None)
@@ -80,12 +88,15 @@ class BatchGradients:
     def compute(self, ids):
         """Fill the model's gradients; return the batch's mean loss."""
         # A short last batch uses fewer workers.
-        own_ids, *worker_ids = batched(ids, math.ceil(len(ids) / self.workers))
+        size = math.ceil(len(ids) / self.workers)
+        own_ids, *worker_ids = batched(ids, size)
+        batch_seed = self.dropout_rng.getrandbits(64)
         busy = self.connections[:len(worker_ids)]
         weights = [param.tensor.data for param in self.model.params]
-        for connection, slice_ids in zip(busy, worker_ids):
-            connection.send((slice_ids, weights))
-        loss, weight = _slice_gradients(self.model, self.data, own_ids, self.class_weights)
+        for i, (connection, slice_ids) in enumerate(zip(busy, worker_ids), 1):
+            connection.send((slice_ids, i * size, batch_seed, weights))
+        loss, weight = _slice_gradients(self.model, self.data, own_ids, self.class_weights,
+                                        0, batch_seed)
         if not busy:
             return loss
 

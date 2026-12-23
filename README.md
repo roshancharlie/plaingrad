@@ -74,6 +74,8 @@ train(net, data.train, data.val, epochs=30, patience=5, class_weights=[1.0, 2.0]
 
 A misspelled option raises `TypeError` instead of being ignored.
 
+Categories that never appeared in the training rows get index 0, "unknown". During training, `cat_dropout` (0.05 by default) hides that share of the known categories behind index 0, so the network learns what to do with an unknown one. `cat_dropout=0.0` turns this off, and index 0 then keeps its random starting values.
+
 `arch="linear"` is logistic regression (linear regression with `n_classes=None`), a quick baseline to check a deep net is worth it. It has one layer, so it needs a higher learning rate:
 
 ```python
@@ -107,7 +109,7 @@ print(net.predict([[0.0]], [[1]]))
 
 ### Several processes
 
-`workers=4` splits every batch across 4 processes and adds up their gradients, so the weights come out the same as with one process. On Windows, put the training code under `if __name__ == "__main__":`.
+`workers=4` splits every batch across 4 processes and adds up their gradients, so the weights come out the same as with one process, apart from rounding. Dropout masks belong to rows, not to processes, so this holds with dropout too. On Windows, put the training code under `if __name__ == "__main__":`.
 
 Two options for Windows are off by default:
 

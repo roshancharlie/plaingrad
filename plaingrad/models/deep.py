@@ -31,6 +31,7 @@ class NetOptions:
     activation: str = "relu"  # "relu", "tanh" or "gelu"
     emb_dim: int = 8          # size of each category embedding
     block_expansion: int = 2  # hidden width of a residual block / width
+    cat_dropout: float = 0.05  # share of categories hidden in training, to train "unknown"
     seed: int = 42
 
     def __post_init__(self):
@@ -38,6 +39,8 @@ class NetOptions:
             raise ValueError("arch must be resnet, mlp or linear")
         if self.activation not in ("relu", "tanh", "gelu"):
             raise ValueError("activation must be relu, tanh or gelu")
+        if not 0.0 <= self.cat_dropout < 1.0:
+            raise ValueError("cat_dropout must be at least 0 and below 1")
 
 
 class ResidualBlock(NamedTuple):
@@ -60,6 +63,7 @@ class DeepTabularNet:
         self.arch = options.arch
         self.activation = options.activation
         self.dropout = dropout
+        self.cat_dropout = options.cat_dropout
         self.is_regression = n_classes is None
         self.target_scale = target_scale
         self.init_rng = random.Random(options.seed)
@@ -118,7 +122,11 @@ class DeepTabularNet:
         `record` collects activations.
         """
         record = {} if record is None else record
-        p = self.dropout if train else 0.0
+        p, hidden_share = (self.dropout, self.cat_dropout) if train else (0.0, 0.0)
+        rngs = self._row_rngs(len(numeric or categorical[0])) if p or hidden_share else None
+        if hidden_share:  # index 0 is "unknown"
+            categorical = [[0 if rng.random() < hidden_share else i for i, rng in zip(column, rngs)]
+                           for column in categorical]
         x = self._input_features(numeric, categorical)
         if self.arch == "linear":
             return linear(x, *self.head)
@@ -131,14 +139,18 @@ class DeepTabularNet:
                 hidden = linear(layer_norm(x, *block.norm), *block.expand)
                 hidden = activate(hidden, self.activation)
                 record[f"block{i}.hidden"] = hidden.data
-                x = add(x, linear(dropout(hidden, p, self.dropout_rng), *block.project))
+                x = add(x, linear(dropout(hidden, p, rngs), *block.project))
             else:
                 x = activate(linear(x, *block), self.activation)
                 record[f"layer{i}"] = x.data
-                x = dropout(x, p, self.dropout_rng)
+                x = dropout(x, p, rngs)
         if self.arch == "resnet":
             x = activate(layer_norm(x, *self.head_norm), self.activation)
         return linear(x, *self.head)
+
+    def _row_rngs(self, n_rows):
+        # One generator per row: a row's masks do not depend on how a batch is split.
+        return [random.Random(self.dropout_rng.getrandbits(64)) for _ in range(n_rows)]
 
     def _input_features(self, numeric, categorical):
         parts = [embedding(column, table) for column, table in zip(categorical, self.embeddings)]

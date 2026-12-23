@@ -35,7 +35,7 @@ Three networks, trained the same way on 100,000 Covertype rows for 6 epochs (`ba
 
 In the plain deep network, activations spread 3.4 times wider from layer 1 to layer 4, and 9.4% of the last layer's units died. The residual network had no dead units.
 
-This comparison used Adam's `beta2` at 0.999 and a learning rate of 0.002. The defaults are now 0.95 and 0.005, so running it again will give different numbers.
+This comparison used Adam's `beta2` at 0.999 and a learning rate of 0.002. The defaults are now 0.95 and 0.005, so running it again will give different numbers. All results on this page also predate `cat_dropout` and per-row dropout masks.
 
 ## Design choices
 

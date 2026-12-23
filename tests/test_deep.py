@@ -72,10 +72,33 @@ class OptionsTest(unittest.TestCase):
             (TypeError, lambda: small_net(activaton="relu")),
             (ValueError, lambda: small_net(activation="sigmoid")),
             (ValueError, lambda: small_net(arch="cnn")),
+            (ValueError, lambda: small_net(cat_dropout=1.0)),
             (TypeError, lambda: train(small_net(), data, data, patiense=3)),
         ):
             with self.assertRaises(error):
                 action()
+
+
+class HiddenCategoriesTest(unittest.TestCase):
+    def unknown_rows_after_training(self, **options):
+        """The "unknown" embedding rows before and after training on known categories only."""
+        data = random_split(64)
+        data = data._replace(categorical=[[max(1, i) for i in c] for c in data.categorical])
+        net = small_net(**options)
+        before = [table.data[0] for table in net.embeddings]
+        train(net, data, data, epochs=2, batch_size=16, verbose=False)
+        return before, [table.data[0] for table in net.embeddings]
+
+    def test_hiding_trains_the_unknown_embedding(self):
+        for before, after in zip(*self.unknown_rows_after_training(cat_dropout=0.2)):
+            self.assertNotEqual(before, after)
+        before, after = self.unknown_rows_after_training(cat_dropout=0.0)
+        self.assertEqual(before, after)
+
+    def test_predictions_never_hide_categories(self):
+        data, net = random_split(24), small_net(cat_dropout=0.9)
+        plain = small_net(cat_dropout=0.0)
+        self.assertEqual(net.predict_proba(*data[:2]), plain.predict_proba(*data[:2]))
 
 
 class SavingTest(unittest.TestCase):
@@ -133,11 +156,12 @@ class FastCoresTest(unittest.TestCase):
 
 class ParallelTrainingTest(unittest.TestCase):
     def test_worker_count_does_not_change_the_weights(self):
+        # Dropout and hidden categories are on: masks must follow the rows, not the workers.
         # 65 rows in batches of 16 leave one row, fewer than there are workers.
         data = random_split(65)
         weights = []
         for workers, parallel_start in ((1, False), (2, False), (3, False), (3, True)):
-            net = small_net()
+            net = small_net(dropout=0.3, cat_dropout=0.2)
             train(net, data, data.head(20), epochs=2, batch_size=16, workers=workers,
                   class_weights=[1.0, 2.5, 0.5], parallel_start=parallel_start, verbose=False)
             weights.append([param.tensor.data for param in net.params])
