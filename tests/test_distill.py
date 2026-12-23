@@ -27,7 +27,7 @@ class DistillationLossTest(unittest.TestCase):
         for param in net.params:
             if param.kind == "bias":
                 param.tensor.data = [[rng.uniform(-0.1, 0.1) for _ in param.tensor.data[0]]]
-        check = gradient_check(net.params, lambda: net.loss(data, train=True), samples=150)
+        check = gradient_check(net.params, lambda: net.loss(data, train=True))
         self.assertLess(check["max_abs_error"], 1e-6)
 
     def test_classification_gradients(self):

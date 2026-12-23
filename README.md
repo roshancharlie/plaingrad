@@ -127,7 +127,7 @@ The file is JSON and holds the network's settings and weights. It does not hold 
 
 ## Check and watch training
 
-`gradient_check` compares the engine's gradients with finite differences. `WeightMonitor` records, after each epoch, the spread of weights and activations, gradient norms, update sizes and dead ReLU units:
+`gradient_check` compares the engine's gradients with finite differences. It nudges all values of one parameter at once, in a random direction, so two runs of the network cover the whole parameter. `WeightMonitor` records, after each epoch, the spread of weights and activations, gradient norms, update sizes and dead ReLU units:
 
 ```python
 from plaingrad import WeightMonitor, gradient_check

@@ -10,6 +10,7 @@ from plaingrad.autograd import ops
 from plaingrad.autograd.matrix import flatten
 from plaingrad.autograd.ops import activate, linear, softmax_cross_entropy
 from plaingrad.autograd.sparse import density
+from plaingrad.autograd.tensor import Param
 from tests import reference_v1
 
 ACTIVATIONS = ("tanh", "relu", "leaky_relu")
@@ -88,8 +89,37 @@ class EngineTest(unittest.TestCase):
             with self.subTest(activation=activation, sizes=sizes):
                 X, y = random_table(self.rng, 33, sizes[0])
                 model = TensorMLP(sizes, seed=3, activation=activation)
-                result = gradient_check(model.params, lambda: model.loss(X, y), samples=100)
+                for param in model.params:  # zero biases can put a unit on ReLU's corner
+                    if param.kind == "bias":
+                        param.tensor.data = [[self.rng.uniform(-0.1, 0.1)
+                                              for _ in param.tensor.data[0]]]
+                result = gradient_check(model.params, lambda: model.loss(X, y))
                 self.assertLess(result["max_abs_error"], 1e-6)
+
+    def test_gradient_check_catches_one_wrong_value(self):
+        X, y = random_table(self.rng, 33, 12)
+        model = TensorMLP([12, 8, 1], seed=3)
+        weight = model.params[0].tensor
+
+        def loss():
+            result = model.loss(X, y)
+            first = result.backward
+
+            def backward():
+                first()
+                weight.grad[5][3] += 1e-4
+
+            result = mock.Mock(data=result.data, backward=backward)
+            return result
+
+        before = weight.data
+        self.assertGreater(gradient_check(model.params, loss)["by_kind"]["weight"], 1e-6)
+        self.assertIs(weight.data, before)  # the weights are put back
+
+    def test_gradient_check_forgives_a_relu_crossing(self):
+        w = Tensor([[5e-9]])  # so close to the corner that only the smallest nudge stays clear
+        result = gradient_check([Param("w", "weight", w)], lambda: activate(w, "relu"))
+        self.assertLess(result["max_abs_error"], 1e-6)
 
 
 if __name__ == "__main__":

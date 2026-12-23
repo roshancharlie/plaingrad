@@ -39,7 +39,7 @@ class GradientTest(unittest.TestCase):
             net.dropout_rng.seed(99)  # same dropout mask on every call
             return net.loss(self.data, class_weights, train=True)
 
-        self.assertLess(gradient_check(net.params, loss, samples=400)["max_abs_error"], 1e-6)
+        self.assertLess(gradient_check(net.params, loss)["max_abs_error"], 1e-6)
 
     def test_every_architecture_and_activation(self):
         for arch, activation in product(("resnet", "mlp", "linear"), ("relu", "tanh", "gelu")):
