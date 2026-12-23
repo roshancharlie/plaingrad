@@ -5,7 +5,7 @@ from collections import Counter
 from statistics import fmean, pstdev
 
 from plaingrad import build_dataset
-from plaingrad.metrics import classification_metrics
+from plaingrad.metrics import calibration_table, classification_metrics
 
 
 class BuildDatasetTest(unittest.TestCase):
@@ -71,6 +71,7 @@ class BuildDatasetTest(unittest.TestCase):
             data = build_dataset(rows, numeric=lambda row: [], categorical=lambda row: row[:1],
                                  target=lambda row: row[1])
             self.assertEqual(data.cardinalities, [3])  # unknown, a and b
+            self.assertEqual(data.categories, [[None, "a", "b"]])
             for index, i in zip(data.train.categorical[0], data.train.targets):
                 self.assertEqual(index == 0, i % 3 == 0)
 
@@ -97,6 +98,16 @@ class MetricsTest(unittest.TestCase):
         self.assertAlmostEqual(metrics["per_class_precision"][0], 0.5)
         self.assertAlmostEqual(metrics["per_class_recall"][1], 2 / 3)
         self.assertAlmostEqual(metrics["macro_f1"], (2 / 3 + 0.8) / 2)
+        self.assertAlmostEqual(metrics["brier"], 0.25)
+        self.assertAlmostEqual(metrics["calibration_error"], 0.3)
+
+    def test_calibration_table(self):
+        probs = [[1.0, 0.0], [0.04, 0.96], [0.72, 0.28], [0.26, 0.74]]
+        (low, low_accuracy, low_rows), (high, high_accuracy, high_rows) = calibration_table(
+            probs, [0, 1, 0, 0])
+        self.assertAlmostEqual(low, 0.73)
+        self.assertAlmostEqual(high, 0.98)  # a probability of exactly 1 is in the last bin
+        self.assertEqual((low_accuracy, low_rows, high_accuracy, high_rows), (0.5, 2, 1.0, 2))
 
     def test_macro_f1_skips_absent_classes(self):
         probs = [[0.8, 0.1, 0.1], [0.1, 0.8, 0.1]]  # class 2 neither predicted nor present

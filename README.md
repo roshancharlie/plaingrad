@@ -59,7 +59,9 @@ history = train(net, data.train, data.val, epochs=5)
 print(evaluate(net, data.test)["accuracy"])  # 0.995
 ```
 
-`evaluate` also returns the loss, macro F1 and per-class precision, recall and F1. For new rows, `net.predict(numeric, categorical)` gives class ids and `net.predict_proba(...)` gives probabilities. `numeric` is a list of rows and `categorical` a list of columns, encoded the way `build_dataset` encodes them.
+`evaluate` also returns the loss, macro F1, per-class precision, recall and F1, the Brier score (`brier`, from 0 to 2) and `calibration_error`, the average gap between the predicted class's probability and how often it is right. `calibration_table` in [metrics.py](plaingrad/metrics.py) shows that gap by probability. `evaluate_groups(net, data.test, groups)` gives the scores per group, with one group label per row; small groups give noisy scores.
+
+For new rows, `net.predict(numeric, categorical)` gives class ids and `net.predict_proba(...)` gives probabilities. `numeric` is a list of rows and `categorical` a list of columns, encoded the way `build_dataset` encodes them.
 
 ### Settings
 
@@ -85,7 +87,7 @@ train(baseline, data.train, data.val, epochs=30, lr=0.05)
 
 ### What `train` keeps
 
-`train` returns one record per epoch: `train_loss`, the validation scores (`val_loss`, `val_accuracy`, `val_macro_f1`, or `val_rmse`, `val_mae`, `val_r2`), the share of clipped steps, the learning rate and the time taken.
+`train` returns one record per epoch: `train_loss`, the validation scores (`val_loss`, `val_accuracy`, `val_brier`, `val_calibration_error`, `val_macro_f1`, or `val_rmse`, `val_mae`, `val_r2`), the share of clipped steps, the learning rate and the time taken.
 
 When it finishes, the network holds the weights of the epoch with the lowest validation loss, not those of the last epoch. With `patience=5`, training stops after 5 epochs without improvement; with `max_seconds`, after the epoch that passes the time limit.
 

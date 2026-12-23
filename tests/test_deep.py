@@ -9,7 +9,7 @@ from contextlib import nullcontext
 from itertools import product
 from pathlib import Path
 
-from plaingrad import DeepTabularNet, Split, evaluate, gradient_check, train
+from plaingrad import DeepTabularNet, Split, evaluate, evaluate_groups, gradient_check, train
 from plaingrad.training.cpu import throttling_state
 from plaingrad.training.parallel import BatchGradients
 from tests.test_engine import max_difference
@@ -54,6 +54,22 @@ class GradientTest(unittest.TestCase):
 
     def test_class_weights(self):
         self.assert_gradients_match(small_net(), class_weights=[1.0, 2.0, 0.5])
+
+
+class GroupScoresTest(unittest.TestCase):
+    def test_each_group_is_scored_on_its_own_rows(self):
+        data, net = random_split(20), small_net()
+        predicted = net.predict(data.numeric, data.categorical)
+        groups = ["right" if i % 3 else "wrong" for i in range(20)]
+        data = data._replace(targets=[p if group == "right" else (p + 1) % 3
+                                      for p, group in zip(predicted, groups)])
+        scores = evaluate_groups(net, data, groups)
+        self.assertEqual({group: (s["rows"], s["accuracy"]) for group, s in scores.items()},
+                         {"right": (13, 1.0), "wrong": (7, 0.0)})
+
+    def test_one_label_per_row_is_required(self):
+        with self.assertRaises(ValueError):
+            evaluate_groups(small_net(), random_split(5), ["a"] * 4)
 
 
 class LinearTest(unittest.TestCase):

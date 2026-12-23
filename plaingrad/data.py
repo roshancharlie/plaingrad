@@ -37,6 +37,7 @@ class Dataset(NamedTuple):
     cardinalities: list       # number of categories per categorical column
     class_names: list | None  # None for regression
     target_scale: tuple       # mean and std of the numbers to predict
+    categories: list          # per categorical column, the value behind each index; None at 0
 
 
 def build_dataset(rows, numeric, target, class_names=None, categorical=lambda row: [], *,
@@ -88,7 +89,8 @@ def build_dataset(rows, numeric, target, class_names=None, categorical=lambda ro
 
     target_scale = _mean_and_scale(list(map(target, train))) if class_names is None else (0.0, 1.0)
     return Dataset(encode(train), encode(val), encode(test),
-                   [len(vocabulary) + 1 for vocabulary in vocabularies], class_names, target_scale)
+                   [len(vocabulary) + 1 for vocabulary in vocabularies], class_names, target_scale,
+                   [[None, *vocabulary] for vocabulary in vocabularies])
 
 
 def _is_missing(value):
