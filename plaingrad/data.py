@@ -45,7 +45,8 @@ def build_dataset(rows, numeric, target, class_names=None, categorical=lambda ro
 
     Without class_names, target is a number to predict instead of a class id. A missing number
     (None or NaN) becomes its column's training mean, and each column with gaps in the training
-    rows gains a 0/1 "was missing" column at the end of the numeric row.
+    rows gains a 0/1 "was missing" column at the end of the numeric row. An infinite number raises
+    ValueError. A missing category counts as unknown.
     """
     rows = list(rows)
     random.Random(seed).shuffle(rows)
@@ -57,6 +58,8 @@ def build_dataset(rows, numeric, target, class_names=None, categorical=lambda ro
 
     def read_numeric(row):
         values = list(numeric(row))  # a copy: the caller may return the row itself
+        if any(not _is_missing(v) and math.isinf(v) for v in values):
+            raise ValueError(f"infinite number in a numeric column: {values}")
         for j in log_columns:  # heavy-tailed columns
             if not _is_missing(values[j]):
                 values[j] = math.copysign(math.log1p(abs(values[j])), values[j])
@@ -73,7 +76,8 @@ def build_dataset(rows, numeric, target, class_names=None, categorical=lambda ro
                   for v, (mean, std) in zip(values, scales)]
         return scaled + [float(_is_missing(values[j])) for j in flagged]
 
-    vocabularies = [{value: i for i, value in enumerate(sorted(set(column)), start=1)}
+    vocabularies = [{value: i for i, value in enumerate(
+                        sorted({v for v in column if not _is_missing(v)}), start=1)}
                     for column in zip(*map(categorical, train))]
 
     def encode(part):

@@ -60,6 +60,20 @@ class BuildDatasetTest(unittest.TestCase):
         self.assertAlmostEqual(fmean(present), 0.0)  # scaled by the present values only
         self.assertEqual(len(data.train.numeric[0]), 3)  # the full column gets no flag
 
+    def test_infinite_numbers_are_rejected(self):
+        rows = [(float(i),) for i in range(20)] + [(float("-inf"),)]
+        with self.assertRaisesRegex(ValueError, "infinite"):
+            build_dataset(rows, numeric=list, target=lambda row: 0.0)
+
+    def test_missing_categories_become_unknown(self):
+        for missing in (None, float("nan")):
+            rows = [(missing if i % 3 == 0 else "ab"[i % 2], i) for i in range(60)]
+            data = build_dataset(rows, numeric=lambda row: [], categorical=lambda row: row[:1],
+                                 target=lambda row: row[1])
+            self.assertEqual(data.cardinalities, [3])  # unknown, a and b
+            for index, i in zip(data.train.categorical[0], data.train.targets):
+                self.assertEqual(index == 0, i % 3 == 0)
+
     def test_log_columns_leave_the_callers_rows_alone(self):
         rows = [[float(i)] for i in range(1, 101)]
         expected = build_dataset(rows, numeric=list, target=lambda row: 0.0, log_columns=[0])
