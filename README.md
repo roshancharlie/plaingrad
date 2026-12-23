@@ -37,7 +37,7 @@ Each operation in [ops.py](plaingrad/autograd/ops.py) is one node for the whole 
 
 ## Train on your own table
 
-Tell `build_dataset` how to read one row. It shuffles, splits into train, validation and test (for classes, each class keeps its share in all three), scales the numbers and indexes the categories, fitting everything on training rows only.
+Tell `build_dataset` how to read one row. It shuffles, splits into train, validation and test (for classes, each class keeps its share in all three), scales the numbers and indexes the categories, fitting everything on training rows only. A missing number (`None` or NaN) becomes the training mean plus a 0/1 "was missing" column, and an infinite one raises `ValueError`.
 
 ```python
 import random
@@ -56,7 +56,7 @@ data = build_dataset(
 net = DeepTabularNet(n_numeric=1, cat_cardinalities=data.cardinalities, n_classes=2,
                      width=16, depth=2)
 history = train(net, data.train, data.val, epochs=5)
-print(evaluate(net, data.test)["accuracy"])  # 0.9975
+print(evaluate(net, data.test)["accuracy"])  # 0.995
 ```
 
 `evaluate` also returns the loss, macro F1 and per-class precision, recall and F1. For new rows, `net.predict(numeric, categorical)` gives class ids and `net.predict_proba(...)` gives probabilities. `numeric` is a list of rows and `categorical` a list of columns, encoded the way `build_dataset` encodes them.
@@ -74,7 +74,7 @@ train(net, data.train, data.val, epochs=30, patience=5, class_weights=[1.0, 2.0]
 
 A misspelled option raises `TypeError` instead of being ignored.
 
-Categories that never appeared in the training rows get index 0, "unknown". During training, `cat_dropout` (0.05 by default) hides that share of the known categories behind index 0, so the network learns what to do with an unknown one. `cat_dropout=0.0` turns this off, and index 0 then keeps its random starting values.
+Missing categories, and those that never appeared in the training rows, get index 0, "unknown". During training, `cat_dropout` (0.05 by default) hides that share of the known categories behind index 0, so the network learns what to do with an unknown one. `cat_dropout=0.0` turns this off, and index 0 then keeps its random starting values.
 
 `arch="linear"` is logistic regression (linear regression with `n_classes=None`), a quick baseline to check a deep net is worth it. It has one layer, so it needs a higher learning rate:
 
@@ -129,7 +129,7 @@ The file is JSON and holds the network's settings and weights. It does not hold 
 
 ## Check and watch training
 
-`gradient_check` compares the engine's gradients with finite differences. It nudges all values of one parameter at once, in a random direction, so two runs of the network cover the whole parameter. `WeightMonitor` records, after each epoch, the spread of weights and activations, gradient norms, update sizes and dead ReLU units:
+`gradient_check` compares the engine's gradients with finite differences. It nudges all values of one parameter at once, in a random direction, so two runs of the network are usually enough for a whole parameter. `WeightMonitor` records, after each epoch, the spread of weights and activations, gradient norms, update sizes and dead ReLU units:
 
 ```python
 from plaingrad import WeightMonitor, gradient_check
@@ -154,6 +154,7 @@ python -m examples.train_deep --help              # every setting, plus --save a
 python -m examples.distill --dataset adult        # small student taught by 4 averaged teachers
 python -m examples.tune_adult                     # grid search of TensorMLP
 python -m benchmarks.benchmark_mlp                # speed on synthetic data
+python -m benchmarks.benchmark_sparse             # when skipping zeros pays off
 ```
 
 ## Tests
