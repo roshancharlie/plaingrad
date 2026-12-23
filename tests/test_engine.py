@@ -69,7 +69,7 @@ class EngineTest(unittest.TestCase):
     def test_skipping_relu_zeros_changes_nothing(self):
         x = Tensor(random_table(self.rng, 40, 6)[0])
         params = [Tensor([[self.rng.gauss(0, 1) for _ in range(cols)] for _ in range(rows)])
-                  for rows, cols in ((6, 10), (1, 10), (10, 3), (1, 3))]
+                  for rows, cols in ((6, 128), (1, 128), (128, 128), (1, 128))]
         targets = [self.rng.randrange(3) for _ in range(40)]
 
         def run():
@@ -79,7 +79,7 @@ class EngineTest(unittest.TestCase):
             return hidden.data, loss.data, [t.grad for t in (x, *params)]
 
         hidden, *sparse_results = run()
-        self.assertLess(density(hidden), ops.SPARSE_BELOW)  # the sparse paths really ran
+        self.assertLess(density(hidden), ops.sparse_below(128))  # the sparse paths really ran
         with all_dense():
             _, *dense_results = run()
         self.assertEqual(sparse_results, dense_results)
@@ -120,6 +120,10 @@ class EngineTest(unittest.TestCase):
         w = Tensor([[5e-9]])  # so close to the corner that only the smallest nudge stays clear
         result = gradient_check([Param("w", "weight", w)], lambda: activate(w, "relu"))
         self.assertLess(result["max_abs_error"], 1e-6)
+
+    def test_narrow_outputs_need_more_zeros(self):
+        self.assertLess(ops.sparse_below(2), 0.01)
+        self.assertLess(ops.sparse_below(8), ops.sparse_below(128))
 
 
 if __name__ == "__main__":
