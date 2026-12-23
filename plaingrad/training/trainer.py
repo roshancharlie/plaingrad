@@ -3,6 +3,7 @@ import math
 import os
 import random
 import time
+from collections import defaultdict
 from contextlib import nullcontext
 from dataclasses import dataclass
 from functools import partial
@@ -40,6 +41,17 @@ def evaluate(model, data):
         _, std = model.target_scale
         return regression_metrics(model.predict(numeric, categorical), targets, std)
     return classification_metrics(model.predict_proba(numeric, categorical), targets)
+
+
+def evaluate_groups(model, data, groups):
+    """Scores per group, plus its number of "rows"; groups has one label per row of data."""
+    data, ids = Split(*data), defaultdict(list)
+    if len(groups) != len(data.targets):
+        raise ValueError(f"{len(groups)} group labels for {len(data.targets)} rows")
+    for i, group in enumerate(groups):
+        ids[group].append(i)
+    return {group: {"rows": len(members), **evaluate(model, data.take(members))}
+            for group, members in ids.items()}
 
 
 def train(model, train_data, val_data, epochs=10, batch_size=256, lr=5e-3, workers=1, **options):
