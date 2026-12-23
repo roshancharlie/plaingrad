@@ -1,4 +1,6 @@
 """DeepTabularNet: gradients of every operation, saving, and multi-process training."""
+import multiprocessing
+import os
 import random
 import sys
 import tempfile
@@ -9,6 +11,7 @@ from pathlib import Path
 
 from plaingrad import DeepTabularNet, Split, evaluate, gradient_check, train
 from plaingrad.training.cpu import throttling_state
+from plaingrad.training.parallel import BatchGradients
 from tests.test_engine import max_difference
 
 
@@ -154,7 +157,22 @@ class FastCoresTest(unittest.TestCase):
         self.assertEqual(self.train_and_watch(), [before])
 
 
+class DyingNet(DeepTabularNet):
+    """Kills the worker process that gets a slice starting with class 1."""
+
+    def loss(self, data, class_weights=None, train=False):
+        if multiprocessing.parent_process() and data.targets[0] == 1:
+            os._exit(1)
+        return super().loss(data, class_weights, train)
+
+
 class ParallelTrainingTest(unittest.TestCase):
+    def test_a_dead_worker_raises_instead_of_hanging(self):
+        data = Split([[0.0]] * 6, [], [0, 0, 1, 1, 0, 0])  # the first of two workers dies
+        with (self.assertRaises(EOFError),
+              BatchGradients(DyingNet(1, [], 2, width=4, depth=1), data, workers=3) as gradients):
+            gradients.compute(range(6))
+
     def test_worker_count_does_not_change_the_weights(self):
         # Dropout and hidden categories are on: masks must follow the rows, not the workers.
         # 65 rows in batches of 16 leave one row, fewer than there are workers.

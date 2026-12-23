@@ -25,7 +25,9 @@ def _slice_gradients(model, data, ids, class_weights, start, batch_seed):
     return loss.data[0][0], weight
 
 
-def _worker(connection, model, data, class_weights, fast_cores):
+def _worker(connection, inherited, model, data, class_weights, fast_cores):
+    for other in inherited:  # an open copy would hide another worker's death
+        other.close()
     if fast_cores:
         use_fast_cores()
     while (message := connection.recv()) is not None:
@@ -59,10 +61,12 @@ class BatchGradients:
         context = multiprocessing.get_context("fork" if "fork" in methods else "spawn")
         pipes = [context.Pipe() for _ in range(1, self.workers)]
         self.connections = [connection for connection, _ in pipes]
+        forked = context.get_start_method() == "fork"  # only forked workers inherit the pipes
+        ends = [end for pipe in pipes for end in pipe] if forked else []
         self.processes = [
             context.Process(target=_worker, daemon=True,
-                            args=(child, self.model, self.data, self.class_weights,
-                                  self.fast_cores))
+                            args=(child, [end for end in ends if end is not child], self.model,
+                                  self.data, self.class_weights, self.fast_cores))
             for _, child in pipes]
         # spawn's start() waits until its child has booted and read the model and data.
         # Forking while other threads run is unsafe, so fork always starts in order.
