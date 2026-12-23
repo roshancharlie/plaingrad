@@ -56,7 +56,7 @@ def build_dataset(rows, numeric, target, class_names=None, categorical=lambda ro
     test, val, train = rows[:n_test], rows[n_test:n_test + n_val], rows[n_test + n_val:]
 
     def read_numeric(row):
-        values = numeric(row)
+        values = list(numeric(row))  # a copy: the caller may return the row itself
         for j in log_columns:  # heavy-tailed columns
             if not _is_missing(values[j]):
                 values[j] = math.copysign(math.log1p(abs(values[j])), values[j])
@@ -100,5 +100,7 @@ def _class_spread(classes):
 
 
 def _mean_and_scale(values):
+    if min(values) == max(values):  # rounding can give a constant column a tiny std, not 0
+        return values[0], 1.0
     mean, std = mean_and_std(values)
     return mean, std or 1.0
