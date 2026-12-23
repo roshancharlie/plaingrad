@@ -33,7 +33,7 @@ class RegressionTest(unittest.TestCase):
         for arch in ("resnet", "mlp", "linear"):
             with self.subTest(arch=arch):
                 net = small_net(data, arch=arch, activation="gelu")
-                check = gradient_check(net.params, lambda net=net: net.loss(batch), samples=200)
+                check = gradient_check(net.params, lambda net=net: net.loss(batch))
                 self.assertLess(check["max_abs_error"], 1e-6)
 
     def test_learns_and_reloads_in_real_units(self):

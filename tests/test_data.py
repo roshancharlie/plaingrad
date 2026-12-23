@@ -60,6 +60,34 @@ class BuildDatasetTest(unittest.TestCase):
         self.assertAlmostEqual(fmean(present), 0.0)  # scaled by the present values only
         self.assertEqual(len(data.train.numeric[0]), 3)  # the full column gets no flag
 
+    def test_infinite_numbers_are_rejected(self):
+        rows = [(float(i),) for i in range(20)] + [(float("-inf"),)]
+        with self.assertRaisesRegex(ValueError, "infinite"):
+            build_dataset(rows, numeric=list, target=lambda row: 0.0)
+
+    def test_missing_categories_become_unknown(self):
+        for missing in (None, float("nan")):
+            rows = [(missing if i % 3 == 0 else "ab"[i % 2], i) for i in range(60)]
+            data = build_dataset(rows, numeric=lambda row: [], categorical=lambda row: row[:1],
+                                 target=lambda row: row[1])
+            self.assertEqual(data.cardinalities, [3])  # unknown, a and b
+            for index, i in zip(data.train.categorical[0], data.train.targets):
+                self.assertEqual(index == 0, i % 3 == 0)
+
+    def test_log_columns_leave_the_callers_rows_alone(self):
+        rows = [[float(i)] for i in range(1, 101)]
+        expected = build_dataset(rows, numeric=list, target=lambda row: 0.0, log_columns=[0])
+        for numeric in (lambda row: row, tuple):  # the row itself, or one that cannot be edited
+            data = build_dataset(rows, numeric=numeric, target=lambda row: 0.0, log_columns=[0])
+            self.assertEqual(data, expected)
+        self.assertEqual(rows, [[float(i)] for i in range(1, 101)])
+
+    def test_constant_column_scales_to_zero(self):
+        # The mean of three 0.1s rounds to just above 0.1, so the computed std is tiny, not 0.
+        data = build_dataset([(0.1,)] * 3, numeric=list, target=lambda row: 0.0,
+                             val_frac=0.0, test_frac=0.0)
+        self.assertEqual(data.train.numeric, [[0.0]] * 3)
+
 
 class MetricsTest(unittest.TestCase):
     def test_known_values(self):

@@ -1,4 +1,6 @@
 """DeepTabularNet: gradients of every operation, saving, and multi-process training."""
+import multiprocessing
+import os
 import random
 import sys
 import tempfile
@@ -9,6 +11,7 @@ from pathlib import Path
 
 from plaingrad import DeepTabularNet, Split, evaluate, gradient_check, train
 from plaingrad.training.cpu import throttling_state
+from plaingrad.training.parallel import BatchGradients
 from tests.test_engine import max_difference
 
 
@@ -39,7 +42,7 @@ class GradientTest(unittest.TestCase):
             net.dropout_rng.seed(99)  # same dropout mask on every call
             return net.loss(self.data, class_weights, train=True)
 
-        self.assertLess(gradient_check(net.params, loss, samples=400)["max_abs_error"], 1e-6)
+        self.assertLess(gradient_check(net.params, loss)["max_abs_error"], 1e-6)
 
     def test_every_architecture_and_activation(self):
         for arch, activation in product(("resnet", "mlp", "linear"), ("relu", "tanh", "gelu")):
@@ -72,10 +75,33 @@ class OptionsTest(unittest.TestCase):
             (TypeError, lambda: small_net(activaton="relu")),
             (ValueError, lambda: small_net(activation="sigmoid")),
             (ValueError, lambda: small_net(arch="cnn")),
+            (ValueError, lambda: small_net(cat_dropout=1.0)),
             (TypeError, lambda: train(small_net(), data, data, patiense=3)),
         ):
             with self.assertRaises(error):
                 action()
+
+
+class HiddenCategoriesTest(unittest.TestCase):
+    def unknown_rows_after_training(self, **options):
+        """The "unknown" embedding rows before and after training on known categories only."""
+        data = random_split(64)
+        data = data._replace(categorical=[[max(1, i) for i in c] for c in data.categorical])
+        net = small_net(**options)
+        before = [table.data[0] for table in net.embeddings]
+        train(net, data, data, epochs=2, batch_size=16, verbose=False)
+        return before, [table.data[0] for table in net.embeddings]
+
+    def test_hiding_trains_the_unknown_embedding(self):
+        for before, after in zip(*self.unknown_rows_after_training(cat_dropout=0.2)):
+            self.assertNotEqual(before, after)
+        before, after = self.unknown_rows_after_training(cat_dropout=0.0)
+        self.assertEqual(before, after)
+
+    def test_predictions_never_hide_categories(self):
+        data, net = random_split(24), small_net(cat_dropout=0.9)
+        plain = small_net(cat_dropout=0.0)
+        self.assertEqual(net.predict_proba(*data[:2]), plain.predict_proba(*data[:2]))
 
 
 class SavingTest(unittest.TestCase):
@@ -131,13 +157,29 @@ class FastCoresTest(unittest.TestCase):
         self.assertEqual(self.train_and_watch(), [before])
 
 
+class DyingNet(DeepTabularNet):
+    """Kills the worker process that gets a slice starting with class 1."""
+
+    def loss(self, data, class_weights=None, train=False):
+        if multiprocessing.parent_process() and data.targets[0] == 1:
+            os._exit(1)
+        return super().loss(data, class_weights, train)
+
+
 class ParallelTrainingTest(unittest.TestCase):
+    def test_a_dead_worker_raises_instead_of_hanging(self):
+        data = Split([[0.0]] * 6, [], [0, 0, 1, 1, 0, 0])  # the first of two workers dies
+        with (self.assertRaises(EOFError),
+              BatchGradients(DyingNet(1, [], 2, width=4, depth=1), data, workers=3) as gradients):
+            gradients.compute(range(6))
+
     def test_worker_count_does_not_change_the_weights(self):
+        # Dropout and hidden categories are on: masks must follow the rows, not the workers.
         # 65 rows in batches of 16 leave one row, fewer than there are workers.
         data = random_split(65)
         weights = []
         for workers, parallel_start in ((1, False), (2, False), (3, False), (3, True)):
-            net = small_net()
+            net = small_net(dropout=0.3, cat_dropout=0.2)
             train(net, data, data.head(20), epochs=2, batch_size=16, workers=workers,
                   class_weights=[1.0, 2.5, 0.5], parallel_start=parallel_start, verbose=False)
             weights.append([param.tensor.data for param in net.params])

@@ -9,13 +9,18 @@ from .sparse import density, is_sparse, sparse_linear, sparse_weight_grad, to_sp
 from .tensor import Tensor
 
 
-SPARSE_BELOW = 0.55  # share of non-zero values; skipping zeros is faster below about 0.63
+SPARSE_BELOW = 0.65  # share of non-zero values, for very wide outputs
 
 
-def _sparse_if_mostly_zero(rows):
+def sparse_below(n_outputs):
+    """Skipping zeros is faster below this share; fitted to benchmarks/benchmark_sparse.py."""
+    return SPARSE_BELOW * (n_outputs - 2) / (n_outputs + 6)
+
+
+def _sparse_if_mostly_zero(rows, n_outputs):
     """ReLU zeroes about half its outputs and their gradients; the sparse kernels give
     identical results with fewer multiplications."""
-    if not is_sparse(rows) and density(rows, sample=16) < SPARSE_BELOW:
+    if not is_sparse(rows) and density(rows, sample=16) < sparse_below(n_outputs):
         return to_sparse(rows)
     return rows
 
@@ -26,7 +31,7 @@ def linear(x, weight, bias):
     if x.shape[1] not in (None, len(w)) or bias.shape != (1, len(w[0])):
         raise ValueError(f"linear shape mismatch: {x.shape} @ {weight.shape} + {bias.shape}")
 
-    rows = _sparse_if_mostly_zero(x.data)  # a local copy: other ops read x.data as dense rows
+    rows = _sparse_if_mostly_zero(x.data, len(b))  # a copy: other ops read dense x.data
     if is_sparse(rows):
         out = sparse_linear(rows, w, b)
     else:
@@ -36,7 +41,7 @@ def linear(x, weight, bias):
     def x_grad(u):
         if len(w[0]) == 1:  # faster than dot() for one output
             return [[g * wv for (wv,) in w] for (g,) in u]
-        u = _sparse_if_mostly_zero(u)
+        u = _sparse_if_mostly_zero(u, len(w))
         if is_sparse(u):
             return sparse_linear(u, list(zip(*w)))  # u @ w^T
         return dot_products(u, w)
@@ -44,7 +49,7 @@ def linear(x, weight, bias):
     def weight_grad(u):
         if is_sparse(rows):
             return sparse_weight_grad(rows, u, len(w))
-        u = _sparse_if_mostly_zero(u)
+        u = _sparse_if_mostly_zero(u, len(w))
         if is_sparse(u):
             return list(map(list, zip(*sparse_weight_grad(u, rows, len(w[0])))))  # (u^T @ x)^T
         return dot_products(zip(*rows), list(zip(*u)))
@@ -81,12 +86,13 @@ def embedding(indices, table):
     return Tensor.from_op([table.data[i] for i in indices], (table,), (table_grad,))
 
 
-def dropout(x, p, rng):
-    """Inverted dropout: survivors are scaled up."""
+def dropout(x, p, rngs):
+    """Inverted dropout: survivors are scaled up. rngs holds one generator per row."""
     if p <= 0.0:
         return x
     keep = 1.0 / (1.0 - p)
-    mask = [[keep if rng.random() >= p else 0.0 for _ in row] for row in x.data]
+    mask = [[keep if rng.random() >= p else 0.0 for _ in row]
+            for row, rng in zip(x.data, rngs)]
     return Tensor.from_op(multiply_rows(x.data, mask), (x,), (lambda u: multiply_rows(u, mask),))
 
 
