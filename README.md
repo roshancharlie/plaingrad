@@ -118,6 +118,20 @@ Two options for Windows are off by default:
 - `fast_cores=True` asks Windows not to slow training down to save power. Without it, a CPU with both performance and efficiency cores ran training on the efficiency cores whenever another program kept the fast cores busy, 1.5 to 3 times slower. The setting goes back to what it was when training ends.
 - `parallel_start=True` starts the worker processes at the same time instead of one after another. Starting and stopping 7 workers took 0.4 s instead of 2.5 s.
 
+### Compiled kernels (optional)
+
+`native/` holds the slowest loops, the matrix products and the Adam update, as typed Python that [Codon](https://github.com/exaloop/codon) compiles to machine code. plaingrad itself does not change or need it. On synthetic data on Windows, a network of width 64 and depth 3 trained in 3.4 s instead of 13.2 s, with the same final loss to 12 decimals. Dropout, LayerNorm, activations and sparse inputs still run as plain Python, so other networks gain less.
+
+Unpack a [Codon release](https://github.com/exaloop/codon/releases) (tested with 0.20.9 on Windows and Linux) into `native/codon`, or set `CODON_DIR` to its folder. Building needs `ld` on Linux or the MSVC Build Tools on Windows. Run from the repository root:
+
+```bash
+python native/build.py                                 # again after changing kernels.py or Python version
+python -m unittest native.check_kernels                # compiled against plain functions
+python -m native examples.train_deep --dataset adult   # any module, with the compiled kernels
+```
+
+`linear` and `Adam` in plaingrad and their copies in `native/` must change together.
+
 ## Save and load
 
 ```python
